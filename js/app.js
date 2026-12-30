@@ -440,7 +440,12 @@ function pedirPin(titulo, texto, alTener) {
   c.addEventListener('click', e => { const t = e.target.closest('[data-t]'); if (t) tecla(t.dataset.t); });
   c.tabIndex = -1; c.style.outline = 'none'; c.focus(); c.addEventListener('keydown', e => { if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('⌫'); });
 }
-function pantallaPin() { pedirPin('Escribe tu PIN', 'Son los 6 números que elegiste.', async p => { await b.entrar(p); cuenta = await b.traer('cuenta'); await abrirEquipo(); }); }
+function pantallaPin() { pedirPin('Escribe tu PIN', 'Son los 6 números que elegiste.', async p => { await b.entrar(p); cuenta = await b.traer('cuenta'); await abrirEquipo(); }); olvide(); }
+function olvide() {
+  const x = document.createElement('button'); x.className = 'b'; x.textContent = 'Olvidé mi PIN'; x.style.cssText = 'margin-top:18px;background:none;border:0';
+  x.onclick = async () => { if (await confirmar('¿Entrar de nuevo?', 'Por seguridad, el PIN no se puede recuperar. Se borra lo guardado en este celular y entras otra vez con tu archivo de acceso y tu contraseña. Lo que no habías sincronizado se pierde.', 'Borrar y entrar de nuevo', 1)) { await b.borrarTodo(); location.reload(); } };
+  app.firstChild.append(x);
+}
 function bloquear() { b.cerrar(); eq = null; clearTimeout(relojSinc); quitarHoja(); $('#nota').hidden = true; for (const u of ligas.values()) URL.revokeObjectURL(u); ligas.clear(); filtros = {}; pila = []; pestana = 'inicio'; pantallaPin(); }
 let oculto = 0;
 document.addEventListener('visibilitychange', () => {
