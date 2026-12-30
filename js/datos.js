@@ -100,6 +100,22 @@ export function cubrir(eq, v, nombre) {
   return r;
 }
 export const clave = () => id(10);
+export const TIPOS_BAJA = ['Renuncia', 'Despido', 'Fin de contrato', 'Abandono', 'Jubilación', 'Otro'];
+export function baja(eq, k, { fecha, tipo, motivo, vacante }) {       // igual que dar_de_baja en personal.py
+  const ns = nodos(eq), p = ns.find(x => x.Clave === k), f = deFecha(fecha), i = p && deFecha(p.Ingreso), T = 'organigrama.xlsx', r = [];
+  if (!p || txt(p.Tipo) === 'Vacante') throw new Aviso('Esa persona ya está dada de baja.');
+  if (!f) throw new Aviso('Escribe la fecha de baja.');
+  if (i && f < i) throw new Aviso('La baja no puede ser antes del ingreso.');
+  if (f > hoy()) throw new Aviso('La fecha de baja no puede ser futura.');
+  let jefe = p.Jefe;
+  if (vacante) {
+    const nodo = clave(), Puesto = txt(p.Puesto) || 'Puesto por cubrir', Departamento = txt(p.Departamento);
+    r.push({ tabla: T, f: { Clave: nodo, Tipo: 'Vacante', Puesto, Departamento, Jefe: jefe, Orden: p.Orden } }, { tabla: 'vacantes.xlsx', f: { Clave: clave(), Puesto, Departamento, Lugares: 1, Cubiertos: 0, Apertura: fecha, Estado: 'Abierta', Nodo: nodo } });
+    jefe = nodo;
+  }
+  for (const x of ns) if (x.Jefe === k) r.push({ tabla: T, sid: x.SID, f: { Jefe: jefe } });
+  return [...r, { tabla: T, sid: p.SID, f: { Baja: fecha, 'Tipo de baja': tipo, Motivo: txt(motivo), Jefe: '' } }];
+}
 
 // ---- fechas de impuestos: las que valen para cualquier empresa. Los montos los da la computadora, en Contabilidad
 export function fechasImpuestos(h = hoy(), cuantos = 60) {

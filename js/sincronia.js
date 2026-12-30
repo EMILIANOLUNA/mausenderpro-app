@@ -2,17 +2,17 @@
 import * as n from './nucleo.js';
 import * as b from './bodega.js';
 
-// Solo lo que se usa aqui. El historial de envios y la nomina se quedan en la computadora.
+// Solo lo que se usa aqui. Al agregar una tabla, los celulares vuelven a bajar todo una vez (ver cargar).
 export const TABLAS = {
-  ventas: ['crm.xlsx', 'clientes.xlsx'],
+  ventas: ['crm.xlsx', 'clientes.xlsx', 'correos_dia.xlsx', 'destinatarios.xlsx', 'log_envios.xlsx', 'rebotes_detectados.xlsx', 'depuracion_manual.xlsx', 'plantillas.json', 'datos/plantilla_activa.json'],
   rrhh: ['candidatos.xlsx', 'reclutadores.xlsx', 'organigrama.xlsx', 'vacantes.xlsx', 'capacitaciones.xlsx', 'datos/rrhh_metas.json'],
-  facturacion: ['facturas.xlsx', 'gastos_operativos.xlsx', 'presupuestos.xlsx'],
+  facturacion: ['facturas.xlsx', 'gastos_operativos.xlsx', 'presupuestos.xlsx', 'nomina_empleados.xlsx', 'nominas.xlsx', 'nomina_recibos.xlsx', 'nomina_prestamos.xlsx', 'datos/nomina_ajustes.json'],
   almacen: ['inventario.xlsx', 'inventario_movimientos.xlsx', 'almacenes.xlsx'],
   general: ['citas.xlsx'],
 };
 const DE = Object.fromEntries(Object.entries(TABLAS).flatMap(([a, ts]) => ts.map(t => [t, a])));
 const CON_ID = new Set(['candidatos.xlsx', 'clientes.xlsx', 'facturas.xlsx', 'reclutadores.xlsx', 'gastos_operativos.xlsx', 'presupuestos.xlsx', 'citas.xlsx']);
-const SIN_BITACORA = new Set(['inventario_movimientos.xlsx']);
+const SIN_BITACORA = new Set(['inventario_movimientos.xlsx', 'log_envios.xlsx', 'destinatarios.xlsx', 'datos/plantilla_activa.json']);
 const MAXIMO = 4000, LARGO = 1500, TROZO = 8 << 20;
 const corto = v => { const t = v === null || v === undefined ? '' : typeof v === 'string' ? v : typeof v === 'object' ? n.jsonPy(v) : String(v); return t.length <= LARGO ? t : null; };
 
@@ -32,6 +32,8 @@ export class Equipo {
       this.d[a] = { base: await b.traer(this.k('base|' + a), {}), propios: await b.traer(this.k('propios|' + a), {}), mov: await b.traer(this.k('mov|' + a), { mios: [], otros: {}, n: 0, h: '' }) };
     }
     this.i = await b.traer(this.k('indice'), { ramas: {}, mia: {}, rel: 1, sucio: false, vistos: [], ultima: 0 });
+    const usa = this.areas.flatMap(a => TABLAS[a]).join();       // si esta version usa mas tablas, hay que traerlas de lo ya subido
+    if (this.i.usa !== usa) { if (this.i.ultima) this.i.falta = true; this.i.usa = usa; this.i.ramas = {}; await this.guardarIndice(); }
     return this;
   }
   guardarIndice() { return b.guardar(this.k('indice'), this.i); }
@@ -57,6 +59,9 @@ export class Equipo {
 
   // ---- escribir
   ahora() { return this.i.rel = Math.max(Date.now(), this.i.rel + 1); }
+  sidJson(tabla, k) { const y = this.filas(tabla).find(f => f.k === k); return y ? y.SID : 's' + n.sha256hex(n.bytes(`${tabla}|${k}|0`)).slice(0, 20); }     // el mismo que pone la computadora
+  poner(tabla, k, v) { const sid = this.sidJson(tabla, k); return this.aplicar([this.recs(tabla)[sid] ? { tabla, sid, f: { k, v }, revive: true } : { tabla, nuevo: sid, f: { k, v } }]); }
+  async quitar(tabla, k) { if (this.filas(tabla).some(f => f.k === k)) await this.borrar(tabla, this.sidJson(tabla, k)); }
   async aplicar(cambios) {                      // [{tabla, sid?, f? , borrar?}] todo junto o nada
     const movs = {}, tocadas = new Set(), nuevos = [];
     for (const c of cambios) {
@@ -64,7 +69,7 @@ export class Equipo {
       if (!this.d[a]) throw new n.Aviso('Tu licencia no incluye esa área.');
       if (!this.puede('editar')) throw new n.Aviso('Tu cuenta es solo de consulta. Pide permiso a tu administrador.');
       if (c.borrar && !this.puede('borrar')) throw new n.Aviso('Tu cuenta no puede borrar. Pídelo a tu administrador.');
-      if (c.sid && !this.fila(c.tabla, c.sid)) throw new n.Aviso('Ese registro ya no existe. Puede que alguien lo haya borrado.');
+      if (c.sid && !c.revive && !this.fila(c.tabla, c.sid)) throw new n.Aviso('Ese registro ya no existe. Puede que alguien lo haya borrado.');
     }
     for (const c of cambios) {
       const a = DE[c.tabla], t = this.ahora(), propios = this.d[a].propios[c.tabla] ||= {}, todos = this.recs(c.tabla);
@@ -74,10 +79,10 @@ export class Equipo {
         r.d = t; propios[c.sid] = r;
         m = { a: 'borrado', t: c.tabla, s: c.sid, q: n.quienEs(r.f) };
       } else if (c.sid) {
-        const r = structuredClone(todos[c.sid]), dif = [];
+        const r = structuredClone(todos[c.sid]), dif = [], muerto = !n.vivo(r);
         for (let [k, v] of Object.entries(c.f)) {
           if (v === '' || v === undefined) v = null;
-          if (n.canon(r.f[k]) === n.canon(v)) continue;
+          if (!muerto && n.canon(r.f[k]) === n.canon(v)) continue;
           dif.push([k, corto(r.f[k]), corto(v)]);
           r.f[k] = v; r.m[k] = t;
         }
@@ -87,7 +92,7 @@ export class Equipo {
       } else {
         const f = Object.fromEntries(Object.entries(c.f).filter(([, v]) => v !== '' && v !== null && v !== undefined));
         if (CON_ID.has(c.tabla)) f.ID = Math.max(0, ...this.filas(c.tabla).map(x => Math.trunc(n.num(x.ID)))) + 1;
-        const sid = 's' + n.id(20);
+        const sid = c.nuevo || 's' + n.id(20);
         propios[sid] = { t, p: Object.values(todos).reduce((x, r) => Math.max(x, r.p), -1) + 1, d: 0, f, m: {} };
         nuevos.push(sid);
         m = { a: 'alta', t: c.tabla, s: sid, q: n.quienEs(f) };
@@ -236,7 +241,7 @@ export class Equipo {
       this.etag = etag;
     } else if (c !== 304) throw new n.Aviso(c === 404 ? 'No encuentro tu repositorio de datos. Revisa la liga y el permiso.' : c === 409 ? 'Ese repositorio está vacío. Activa primero la sincronización en tu computadora.' : 'No se pudo leer tu GitHub. Se intentará de nuevo.');
     if (this.i.sucio) { avance('Mandando tus cambios…'); await this.subir(); }
-    this.i.ultima = Date.now();
+    this.i.ultima = Date.now(); this.i.falta = false;
     await this.guardarIndice();
     return cambio;
   }
