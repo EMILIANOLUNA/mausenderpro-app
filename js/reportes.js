@@ -101,12 +101,12 @@ function repRentabilidad(w, eq, a, z) {
 
 // ---- reclutamiento
 const CONTRATO = ['Contratado', 'En garantia', 'Garantia cumplida'], AVANZO = ['Entrevista', 'Reagendado', ...CONTRATO];
-function embudo(fs) {
+export function embudo(fs) {
   const e = f => t(f.Estatus), v = f => t(f['Acudio entrevista']).toLowerCase(), entrevistas = fs.filter(f => CONTRATO.includes(e(f)) || ['si', 'sí'].includes(v(f))).length, citados = fs.filter(f => AVANZO.includes(e(f)) || ['si', 'sí', 'no'].includes(v(f))).length;
   const c = fs.filter(f => CONTRATO.includes(e(f)) || deFecha(f['Fecha contratacion'])), ds = c.filter(f => deFecha(f['Fecha contratacion'])).map(f => dias(deFecha(f['Fecha contacto']), deFecha(f['Fecha contratacion']))).filter(x => x >= 0), garantia = c.filter(f => e(f) === 'Garantia cumplida').length, salieron = c.filter(f => !CONTRATO.includes(e(f))).length;
   return { contactos: fs.length, citados, entrevistas, contratados: c.length, garantia, salieron, efectividad: pct(c.length, entrevistas), conversion: pct(c.length, fs.length), asistencia: pct(entrevistas, citados), garantiaPct: pct(garantia, garantia + salieron), dias: ds.length ? red(ds.reduce((x, y) => x + y, 0) / ds.length, 1) : null };
 }
-const candidatos = (eq, a, z) => eq.filas('candidatos.xlsx').map(c => ({ ...c, _f: deFecha(c['Fecha contacto']), _h: deFecha(c['Fecha contratacion']), _s: t(c.Estatus) })).filter(c => en(c._f, a, z));
+export const candidatos = (eq, a, z) => eq.filas('candidatos.xlsx').map(c => ({ ...c, _f: deFecha(c['Fecha contacto']), _h: deFecha(c['Fecha contratacion']), _s: t(c.Estatus) })).filter(c => en(c._f, a, z));
 const embudos = (cs, campo) => [...grupos(cs, c => t(c[campo]) || 'Sin asignar')].map(([k, v]) => [k, embudo(v)]).sort((x, y) => y[1].contratados - x[1].contratados || y[1].contactos - x[1].contactos);
 const P = (v, u = '%') => v === null || v === undefined ? 'Sin datos' : `${g(v)}${u}`;
 function repReclutamiento(w, eq, a, z) {
@@ -128,12 +128,12 @@ function repReclutamiento(w, eq, a, z) {
 const SIN = 'Sin departamento', dep = x => t(x.Departamento) || SIN;
 function rotacion(gente, a, z, dp) {
   const l = gente.filter(x => dp === undefined || dep(x) === dp), act = q => l.filter(x => (!x._i || x._i <= q) && (!x._b || x._b > q)).length, ini = act(mas(a, -1)), fin = act(z), b = l.filter(x => x._b && x._b >= a && x._b <= z), con = b.filter(x => x._i), tempranas = con.filter(x => dias(x._i, x._b) < 90).length, prom = (ini + fin) / 2;
-  return { fin, altas: l.filter(x => x._i && x._i >= a && x._i <= z).length, bajas: b.length, rotacion: prom ? pct(b.length, prom) : b.length ? null : 0, tempranas, temprana: pct(tempranas, con.length), motivos: [...contar(b.map(x => t(x['Tipo de baja']) || 'Sin motivo'))].sort((x, y) => y[1] - x[1]) };
+  return { inicio: ini, con: con.length, fin, altas: l.filter(x => x._i && x._i >= a && x._i <= z).length, bajas: b.length, rotacion: prom ? pct(b.length, prom) : b.length ? null : 0, tempranas, temprana: pct(tempranas, con.length), motivos: [...contar(b.map(x => t(x['Tipo de baja']) || 'Sin motivo'))].sort((x, y) => y[1] - x[1]) };
 }
 function cobertura(eq, a, z, meta, dp) {
   const vs = eq.filas('vacantes.xlsx').filter(v => dp === undefined || dep(v) === dp).map(v => ({ ...v, _a: deFecha(v.Apertura), _c: deFecha(v.Cierre), _l: Math.trunc(num(v.Lugares, 1)), _n: Math.trunc(num(v.Cubiertos)) })).filter(v => v._a && v._a <= z && (!v._c || v._c >= a) && t(v.Estado) !== 'Cancelada');
   const c = vs.filter(v => t(v.Estado) === 'Cubierta' && v._c && v._c >= a && v._c <= z).map(v => dias(v._a, v._c)), ab = vs.filter(v => t(v.Estado) === 'Abierta'), lugares = vs.reduce((s, v) => s + v._l, 0), cubiertos = vs.reduce((s, v) => s + v._n, 0);
-  return { dias: c.length ? red(c.reduce((x, y) => x + y, 0) / c.length, 1) : null, abiertas: ab.length, lugares, cubiertos, cumplimiento: pct(cubiertos, lugares), atrasadas: ab.map(v => ({ Puesto: t(v.Puesto), dias: dias(v._a, hoy()), a: +v._a })).sort((x, y) => y.a - x.a).filter(v => v.dias > meta).sort((x, y) => y.dias - x.dias) };
+  return { dias: c.length ? red(c.reduce((x, y) => x + y, 0) / c.length, 1) : null, cerradas: c.length, abiertas: ab.length, lugares, cubiertos, cumplimiento: pct(cubiertos, lugares), atrasadas: ab.map(v => ({ Puesto: t(v.Puesto), dias: dias(v._a, hoy()), a: +v._a })).sort((x, y) => y.a - x.a).filter(v => v.dias > meta).sort((x, y) => y.dias - x.dias) };
 }
 function capacitacion(eq, ns, a, z, dp) {
   const p = new Set(ns.filter(x => t(x.Tipo) === 'Persona' && (dp === undefined || dep(x) === dp)).map(x => x.Clave)), cs = eq.filas('capacitaciones.xlsx').filter(c => p.has(t(c.Persona)) && (!deFecha(c.Fecha) || en(deFecha(c.Fecha), a, z))), h = cs.filter(c => t(c.Estado) === 'Completado'), horas = h.reduce((s, c) => s + num(c.Horas), 0);
@@ -143,7 +143,7 @@ export function tablero(eq, a, z) {
   const gente = eq.filas('organigrama.xlsx').filter(x => t(x.Tipo) !== 'Vacante').map(x => ({ ...x, _i: deFecha(x.Ingreso), _b: deFecha(x.Baja) })), ns = d.nodos(eq), m = d.metas(eq), n = Math.max(1, dias(a, z) / 30.4375);
   const deptos = [...new Set([...gente.map(dep), ...eq.filas('vacantes.xlsx').filter(v => t(v.Estado) !== 'Cancelada').map(dep)])].sort((x, y) => (x === SIN) - (y === SIN) || menor(x.toLowerCase(), y.toLowerCase()));
   const uno = dp => { const r = rotacion(gente, a, z, dp); r.mensual = r.rotacion === null ? null : red(r.rotacion / n, 1); return { r, c: cobertura(eq, a, z, m.cobertura, dp), k: capacitacion(eq, ns, a, z, dp) }; };
-  return { general: uno(), departamentos: deptos.map(x => [x, uno(x)]), metas: m, meses: mesesDe(z, 12).map((x, i) => ({ mes: x, ...rotacion(gente, x, i === 11 && mas(mes1(x, 1), -1) > z ? z : mas(mes1(x, 1), -1)) })) };
+  return { general: uno(), departamentos: deptos.map(x => [x, uno(x)]), metas: m, nMeses: n, meses: mesesDe(z, 12).map((x, i) => ({ mes: x, ...rotacion(gente, x, i === 11 && mas(mes1(x, 1), -1) > z ? z : mas(mes1(x, 1), -1)) })) };
 }
 function repPersonal(w, eq, desde, z) {
   const ing = eq.filas('organigrama.xlsx').map(x => deFecha(x.Ingreso)).filter(Boolean), a = desde || new Date(Math.min(...ing, new Date(z.getFullYear(), 0, 1))), x = tablero(eq, a, z), { r, c, k } = x.general, m = x.metas, luz = (q, v) => LUZ[d.semaforo(q, v, m)];
@@ -258,7 +258,7 @@ export function rango(p, h = hoy()) {
 }
 export function crear(eq, k, a, z) { const w = new Libro(); REPORTES[k][4](w, eq, a, z); return w.p; }
 
-// ---- estadisticas e inteligencia: iguales a modulos/estadisticas.py e inteligencia.py
+// ---- estadisticas: iguales a modulos/estadisticas.py
 export function estadisticas(eq, que) {
   const w = new Libro();
   if (que === 'Envíos') {
@@ -285,17 +285,5 @@ export function estadisticas(eq, que) {
     w.indicadores([['Total de facturas', miles(l.length), '', ''], ['Cobrado', $('Cobrada'), `${de('Cobrada').length} facturas`, 'verde'], ['Por cobrar', $('Enviada', 'Pendiente de cobro'), `${de('Enviada', 'Pendiente de cobro').length} facturas`, 'naranja'], ['Cancelado', $('Cancelada'), `${de('Cancelada').length} facturas`, 'rojo']]);
     w.hoja('Facturación mensual', [['Mes'], ['Total', 'n'], ['Cobradas', 'n'], ['Canceladas', 'n']], [...grupos(l.filter(f => deFecha(f['Fecha emision'])), f => +mes1(deFecha(f['Fecha emision'])))].sort((a, z) => z[0] - a[0]).map(([m, x]) => [nm(new Date(m)), x.length, x.filter(f => t(f.Estado) === 'Cobrada').length, x.filter(f => t(f.Estado) === 'Cancelada').length]));
   }
-  return w.p;
-}
-export function inteligencia(eq) {
-  const w = new Libro(), franja = x => { const h = parseInt(t(x).split(':')[0], 10); return !Number.isFinite(h) ? 'Desconocido' : h >= 6 && h < 10 ? '06:00 - 10:00' : h >= 10 && h < 13 ? '10:00 - 13:00' : h >= 13 && h < 16 ? '13:00 - 16:00' : h >= 16 && h < 19 ? '16:00 - 19:00' : '19:00 - 06:00'; };
-  const crm = crmDe(eq), bien = new Set(crm.filter(c => ['Cita agendada', 'Venta cerrada'].includes(c._r)).map(c => t(c.Correo).toLowerCase())), log = eq.filas('log_envios.xlsx');
-  const hs = [...grupos(log, x => franja(x.Hora))].map(([k, l]) => { const e = l.filter(x => bien.has(t(x.Correo).toLowerCase())).length; return [k, l.length, e, red(e / l.length * 100, 1)]; }).sort((a, z) => z[3] - a[3] || menor(a[0], z[0]));
-  w.seccion('Mejor hora para enviar');
-  if (hs.length && !hs[0][2]) { w.puntos(['Todavía ningún correo enviado llegó a cita o venta. Anota los resultados en Seguimiento para saber a qué hora conviene escribir.'], 'Sin datos'); w.hoja('Por horario', [['Horario'], ['Enviados', 'n']], hs.map(x => x.slice(0, 2))); }
-  else if (hs.length) { w.indicadores([['Mejor horario', hs[0][0], `${hs[0][2]} de ${hs[0][1]} correos llegaron a cita o venta`, 'verde'], ['Conversión', `${hs[0][3]}%`, 'En ese horario', 'verde']]); w.hoja('Por horario', [['Horario'], ['Enviados', 'n'], ['Citas y ventas', 'n'], ['Conversión', '%']], hs); }
-  else w.puntos(['Aún no hay suficientes envíos para analizar.'], 'Sin datos');
-  const es = [...grupos(crm.filter(c => t(c.Empresa)), c => t(c.Empresa))].map(([k, l]) => { const c = l.filter(x => x._r === 'Cita agendada').length, v = l.filter(x => x._r === 'Venta cerrada').length; return [k, l.length, c, v, c * 2 + v * 3 + l.length]; }).sort((a, z) => z[4] - a[4] || menor(a[0], z[0])).slice(0, 15);
-  if (es.length) w.hoja('Empresas con más actividad', [['Empresa'], ['Contactos', 'n'], ['Citas', 'n'], ['Ventas', 'n']], es.map(e => e.slice(0, 4)), 'Pesan más las que ya dieron cita o compraron.');
   return w.p;
 }

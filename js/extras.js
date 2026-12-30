@@ -37,7 +37,6 @@ export function extras(x) {
     const o = [['Envíos', 'ventas'], ['Ventas', 'ventas'], ['Reclutamiento', 'rrhh'], ['Facturación', 'facturacion']].filter(y => eq().tiene(y[1])).map(y => y[0]), f = fil('est', { f: o[0] });
     return { t: 'Estadísticas', atras: 1, c: chips('est', o, f.f) + '<p class="g p">De todo tu historial.</p>' + (f.f ? libro(rp.estadisticas(eq(), f.f)) : vacio('Tu licencia no incluye estas áreas.')) };
   }
-  const vInteligencia = () => ({ t: 'Inteligencia', atras: 1, c: libro(rp.inteligencia(eq())) });
 
   // ---- contabilidad, para consultar
   const CHIP = { Borrador: 'naranja', Cerrada: 'azul', Pagada: 'verde' };
@@ -148,5 +147,5 @@ export function extras(x) {
     darbaja: async () => { const { k } = cima(), p = d.nodos(eq()).find(y => y.Clave === k); if (await formulario(`Dar de baja a ${txt(p.Nombre)}`, [['fecha', 'Último día', 'fecha', [], 1], ['tipo', 'Por qué se va', 'elige', d.TIPOS_BAJA], ['motivo', 'Detalle (opcional)', 'area'], ['vacante', 'Dejar su puesto como vacante', 'check']], { fecha: fmt(new Date()), tipo: 'Renuncia', vacante: true }, 'Dar de baja', r => eq().aplicar(d.baja(eq(), k, r)).then(() => 1), '<p class="g p">No se borra: queda en Bajas y cuenta en tus indicadores. En Contabilidad, su finiquito se hace en la computadora.</p>')) { history.back(); hecho('Baja registrada'); } },
     reingresar: async ({ s }) => { if (await confirmar('¿Regresó a trabajar?', 'Vuelve al organigrama, hasta arriba. Acomódalo con quien corresponda.', 'Sí, regresó')) { await eq().cambiar('organigrama.xlsx', s, { Baja: '', 'Tipo de baja': '', Motivo: '' }); hecho('Ya está de regreso'); } },
   };
-  return { A, pendientes, filaCal, V: { reportes: vReportes, reporte: vReporte, estadisticas: vEstadisticas, inteligencia: vInteligencia, contabilidad: vContabilidad, nomina: vNomina, recibo: vRecibo, empleado: vEmpleado, correos: vCorreos, plantillas: vPlantillas, plantilla: vPlantilla, capacitacion: vCapacitacion, curso: vCurso, bajas: vBajas } };
+  return { A, pendientes, filaCal, V: { reportes: vReportes, reporte: vReporte, estadisticas: vEstadisticas, contabilidad: vContabilidad, nomina: vNomina, recibo: vRecibo, empleado: vEmpleado, correos: vCorreos, plantillas: vPlantillas, plantilla: vPlantilla, capacitacion: vCapacitacion, curso: vCurso, bajas: vBajas } };
 }
