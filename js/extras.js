@@ -31,6 +31,7 @@ export function extras(x) {
   function vReportes() { return { t: 'Reportes', atras: 1, c: `<p class="g p">Las mismas cifras que en tu computadora. Para el Excel con todo el detalle, bájalo allá.</p>${rp.disponibles(eq()).map(k => { const [i, t, , s] = rp.REPORTES[k]; return `<button class="t per" data-a="ir" data-v="reporte" data-k="${k}"><span style="font-size:24px">${i}</span><div><b>${t}</b><div class="s">${s}</div></div></button>`; }).join('')}` }; }
   function vReporte({ k }) {
     if (!rp.disponibles(eq()).includes(k)) return { t: 'Reporte', atras: 1, c: vacio('Tu licencia no incluye esa área.') };
+    if (['clima', 'salidas'].includes(k) && !x.encListo()) return { t: rp.REPORTES[k][1], atras: 1, c: vacio('Abriendo las encuestas...') };
     const [a, z] = rp.rango(periodo());
     return { t: rp.REPORTES[k][1], atras: 1, c: chips('rep', rp.PERIODOS, periodo()) + `<p class="g p">${a ? `Del ${fmt(a)} al ${fmt(z)}` : `Todo, hasta el ${fmt(z)}`}</p>` + libro(rp.crear(eq(), k, a, z)) };
   }

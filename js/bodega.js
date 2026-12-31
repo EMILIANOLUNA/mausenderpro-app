@@ -51,6 +51,8 @@ export async function espera() {               // segundos que faltan para volve
   const x = await leer('intentos');
   return x ? Math.max(0, Math.ceil((x.hasta - Date.now()) / 1000)) : 0;
 }
+// Comprueba el PIN sin abrir ni cerrar nada: para salir del reloj
+export async function esMiPin(pin) { const l = llave, c = cruda; try { await entrar(pin); } finally { llave = l; cruda = c; } }
 export async function entrar(pin) {
   const falta = await espera();
   if (falta) throw new Aviso(`Espera ${falta} segundos para intentar otra vez.`);

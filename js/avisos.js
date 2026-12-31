@@ -16,12 +16,12 @@ async function raiz(eq) {                       // lo mio: solo lo abre este cel
 }
 const privada = async (eq, quien) => quien === 'yo' ? hmac(sha256, await raiz(eq), bytes('aviso|yo|' + yo(eq))) : hmac(sha256, d64(eq.e.llaves[quien]), bytes('aviso|' + quien));
 const llave = async (s, e, p) => n.llaveAES(hmac(sha256, s, junta(e, p)));
-async function cerrar(datos, para, clave) {
+export async function cerrar(datos, para, clave) {
   const k = n.azar(32), r = { c: b64(await n.cifrar(await n.llaveAES(k), bytes(JSON.stringify(datos)), clave)), s: {} };
   for (const [quien, pub] of Object.entries(para)) { const e = n.azar(32), ep = x25519.getPublicKey(e); r.s[quien] = b64(junta(ep, await n.cifrar(await llave(x25519.getSharedSecret(e, pub), ep, pub), k, clave))); }
   return r;
 }
-async function abrir(eq, x, clave) {
+export async function abrir(eq, x, clave) {
   for (const quien of Object.keys(x.s || {}).sort((a, z) => (a === 'yo') - (z === 'yo'))) {
     if (quien !== 'yo' && !eq.tiene(quien)) continue;
     try { const v = d64(x.s[quien]), p = await privada(eq, quien), ep = v.subarray(0, 32), k = await n.descifrar(await llave(x25519.getSharedSecret(p, ep), ep, x25519.getPublicKey(p)), v.subarray(32), clave); return JSON.parse(n.texto(await n.descifrar(await n.llaveAES(k), d64(x.c), clave))); } catch { /* no es para mi */ }

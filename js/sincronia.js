@@ -8,12 +8,12 @@ export const TABLAS = {
   rrhh: ['candidatos.xlsx', 'reclutadores.xlsx', 'organigrama.xlsx', 'vacantes.xlsx', 'capacitaciones.xlsx', 'asistencia.xlsx', 'datos/rrhh_metas.json'],
   facturacion: ['facturas.xlsx', 'gastos_operativos.xlsx', 'presupuestos.xlsx', 'nomina_empleados.xlsx', 'nominas.xlsx', 'nomina_recibos.xlsx', 'nomina_prestamos.xlsx', 'datos/nomina_ajustes.json'],
   almacen: ['inventario.xlsx', 'inventario_movimientos.xlsx', 'almacenes.xlsx'],
-  reloj: ['reloj_gente.xlsx', 'turnos.xlsx', 'reloj_solicitudes.xlsx', 'datos/reloj_ajustes.json', 'datos/reloj_puntos.json', ...[-1, 0, 1].map(i => new Date().getFullYear() + i).filter(a => a >= 2026).map(a => `datos/checadas_${a}.json`)],
-  general: ['citas.xlsx', 'datos/novedades.json', 'datos/llaves_avisos.json'],
+  reloj: ['reloj_gente.xlsx', 'turnos.xlsx', 'reloj_solicitudes.xlsx', 'datos/reloj_ajustes.json', 'datos/reloj_puntos.json', 'datos/reloj_autorizados.json', ...[-1, 0, 1].map(i => new Date().getFullYear() + i).filter(a => a >= 2026).map(a => `datos/checadas_${a}.json`)],
+  general: ['citas.xlsx', 'datos/novedades.json', 'datos/llaves_avisos.json', 'datos/encuestas.json', 'datos/encuestas_respuestas.json', 'datos/encuestas_quien.json'],
 };
 const DE = Object.fromEntries(Object.entries(TABLAS).flatMap(([a, ts]) => ts.map(t => [t, a])));
 const CON_ID = new Set(['candidatos.xlsx', 'clientes.xlsx', 'facturas.xlsx', 'reclutadores.xlsx', 'gastos_operativos.xlsx', 'presupuestos.xlsx', 'citas.xlsx']);
-const SIN_BITACORA = new Set(['datos/novedades.json', 'datos/llaves_avisos.json', 'datos/reloj_puntos.json', ...TABLAS.reloj.filter(t => t.includes('checadas')), 'inventario_movimientos.xlsx', 'log_envios.xlsx', 'destinatarios.xlsx', 'datos/plantilla_activa.json', 'datos/correos.json', 'datos/correo_perfil.json', 'tipificaciones.xlsx']);
+const SIN_BITACORA = new Set(['datos/encuestas_respuestas.json', 'datos/encuestas_quien.json', 'datos/novedades.json', 'datos/llaves_avisos.json', 'datos/reloj_puntos.json', ...TABLAS.reloj.filter(t => t.includes('checadas')), 'inventario_movimientos.xlsx', 'log_envios.xlsx', 'destinatarios.xlsx', 'datos/plantilla_activa.json', 'datos/correos.json', 'datos/correo_perfil.json', 'tipificaciones.xlsx']);
 const MAXIMO = 4000, LARGO = 1500, TROZO = 8 << 20;
 const corto = v => { const t = v === null || v === undefined ? '' : typeof v === 'string' ? v : typeof v === 'object' ? n.jsonPy(v) : String(v); return t.length <= LARGO ? t : null; };
 

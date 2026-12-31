@@ -3,6 +3,7 @@
 import { txt as t, num, nor, deFecha, fmt, hoy, dias, rolDe } from './nucleo.js';
 import * as d from './datos.js';
 import * as au from './ausencias.js';
+import * as enc from './encuestas.js';
 
 // ---- redondeo igual al de Python (los empates exactos van al par)
 export function red(x, n = 0) {
@@ -175,6 +176,30 @@ function repAusentismo(w, eq, desde, z) {
   w.hoja('Por persona', [['Nombre'], ['Puesto'], ['Departamento'], ['Días perdidos', 'd'], ['Veces sin permiso', 'n'], ['Retardos', 'n']], [...y.por_persona].map(([k, v]) => [t(nom.get(k).Nombre), t(nom.get(k).Puesto), t(nom.get(k).Departamento), v.dias, v.faltas, v.retardos]).sort((p, q) => q[3] - p[3] || menor(p[0], q[0])));
   if (at.length) w.hoja('Con quién platicar', [['Nombre'], ['Motivo']], at.map(x => [x.nombre, x.dice]));
 }
+const PC = v => v === null || v === undefined ? 'Sin datos' : `${g(v)}%`, signo = v => (v >= 0 ? '+' : '') + v;
+function repClima(w, eq, desde, z) {
+  const l = enc.todas(eq).filter(x => enc.deIso(x.de) <= z && (!desde || enc.deIso(x.a) >= desde)), rs = l.map(x => enc.resultado(eq, x.id)), r = rs.find(x => !x.faltan);
+  if (!r) { w.puntos([rs.length ? `${rs[0].nombre}: contestaron ${rs[0].contestaron}. Se muestra con al menos ${enc.MINIMO} respuestas, para que nadie sepa quién dijo qué.` : 'No hay encuestas de clima en estas fechas.']); return; }
+  const p = enc.participacion(r), a = r.antes, luz = v => enc.color(v);
+  w.indicadores([['Clima laboral', PC(r.general), 'Respuestas de acuerdo. Meta: 75%', luz(r.general)], ['Participación', PC(p), `${r.contestaron} de ${r.gente} personas`, p === null ? '' : p >= 70 ? 'verde' : 'naranja'], ['Recomendarían trabajar aquí', r.enps === null ? 'Sin datos' : signo(r.enps), 'De -100 a 100. Arriba de 0 es bueno', r.enps === null ? '' : r.enps > 0 ? 'verde' : 'rojo'],
+    ['Contra la anterior', a ? signo((r.general - a.general).toFixed(1)) : 'Sin datos', a ? a.nombre : 'Es la primera', !a ? '' : r.general >= a.general ? 'verde' : 'rojo']]);
+  const mejor = mayor(r.temas, x => x[1] === null ? -1 : x[1]);
+  w.puntos([`Lo mejor calificado es ${mejor[0].toLowerCase()}, con ${PC(mejor[1])}.`, ...enc.consejos(r).map(([c, v, q]) => `${c}, ${PC(v)}: ${q}`), r.ocultos ? `${r.ocultos} respuestas son de áreas con menos de ${enc.MINIMO} o se juntaron para cuidar el anonimato. Cuentan en el total.` : '', 'Esta encuesta no sustituye los cuestionarios de la NOM-035.']);
+  w.grafica('De acuerdo por tema (%)', r.temas.map(x => x[0]), { 'De acuerdo': r.temas.map(x => x[1] || 0) }, true);
+  const his = rs.filter(x => !x.faltan).reverse(); w.grafica('Cómo ha cambiado (%)', his.map(x => x.nombre), { Clima: his.map(x => x.general || 0) });
+  w.hoja('Preguntas', [['Tema'], ['Pregunta'], ['Respuestas', 'n'], ['De acuerdo', '%'], ...enc.ESCALA.map(x => [x, 'n'])], r.preguntas.map(x => [x.d, x.q, x.n, x.favor, ...x.cuenta]));
+  if (r.deptos.length) w.hoja('Por departamento', [['Departamento'], ['Respuestas', 'n'], ...r.temas.map(x => [x[0], '%'])], r.deptos.map(([c, x]) => [c, x.n, ...x.temas]));
+  w.hoja('Comentarios', [['Pregunta'], ['Comentario']], r.comentarios.flatMap(([q, cs]) => cs.map(c => [q, c])));
+}
+function repSalidas(w, eq, desde, z) {
+  const l = enc.salidas(eq, desde, z), m = enc.resumen(l), bajas = eq.filas('organigrama.xlsx').filter(x => t(x.Tipo) !== 'Vacante' && en(deFecha(x.Baja), desde, z)).length;
+  w.indicadores([['Encuestas contestadas', String(m.n), `Hubo ${cuantos(bajas, 'baja', 'bajas')} en estas fechas`, ''], ['Se pudo evitar', PC(m.evitables), 'Dijeron sí o tal vez', m.evitables === null ? '' : m.evitables >= 50 ? 'rojo' : 'naranja'], ['Volverían', PC(m.volverian), 'Dijeron que sí', ''], ['Recomendarían trabajar aquí', m.enps === null ? 'Sin datos' : signo(m.enps), 'De -100 a 100. Arriba de 0 es bueno', m.enps === null ? '' : m.enps > 0 ? 'verde' : 'rojo']]);
+  const mot = m.motivos[0], bajo = m.temas.filter(x => x[1] !== null).sort((a, b) => a[1] - b[1] || menor(a[0], b[0]))[0];
+  w.puntos([mot ? `La razón principal para irse es: ${mot[0].toLowerCase()} (${mot[1]} de ${m.n}).` : 'Nadie ha contestado en estas fechas.', bajo ? `Lo peor calificado es ${bajo[0].toLowerCase()}: ${PC(bajo[1])} de acuerdo.` : '', bajo ? enc.HACER[bajo[0]] || '' : '']);
+  w.grafica('Razón principal', m.motivos.map(x => x[0]), { Personas: m.motivos.map(x => x[1]) }, true); w.grafica('Qué más influyó', m.otros.map(x => x[0]), { Personas: m.otros.map(x => x[1]) }); w.grafica('De qué departamento', m.deptos.map(x => x[0]), { Personas: m.deptos.map(x => x[1]) });
+  const esc = enc.SALIDA.filter(p => !p.t), libre = enc.SALIDA.filter(p => p.t === 'x');
+  w.hoja('Una por una', [['Nombre'], ['Puesto'], ['Departamento'], ['Contestó', 'f'], ['Meses', 'd'], ['Razón principal'], ['Qué más influyó'], ['Se pudo evitar'], ['Volvería'], ['Recomienda', 'n'], ...esc.map(p => [p.d, 'n']), ...libre.map(p => [p.q])], l.map(x => [x.nombre, x.puesto, x.departamento, x.fecha, x.meses, x.r.mot ?? null, (x.r.otr || []).join(', '), x.r.evi ?? null, x.r.vol ?? null, x.r.enps ?? null, ...esc.map(p => x.r[p.k] ?? null), ...libre.map(p => x.r[p.k] || '')]));
+}
 function repCosto(w, eq, a, z) {
   const x = finanzas(eq, a, z), cs = candidatos(eq, a, z), gas = suma(x.gastos), n = cs.length, ok = c => CONTRATO.includes(c._s) || !!c._h, con = cs.filter(ok).length, pc = por(x.gastos.filter(y => y._k), y => y._k), emp = grupos(cs, c => t(c.Empresa) || 'Sin cliente');
   const general = red(gas - [...emp.keys()].reduce((s, k) => s + (pc.get(k) || 0), 0), 2), filas = [], vac = [];
@@ -262,6 +287,8 @@ export const REPORTES = {
   costo: ['🎯', 'Costo por contratación', 'facturacion+rrhh', 'Cuánto te cuesta cada candidato y cada contratación.', repCosto],
   personal: ['👥', 'Indicadores de Recursos Humanos', 'rrhh', 'Rotación, cobertura, capacitación y ausentismo por departamento.', repPersonal],
   ausentismo: ['🕘', 'Ausentismo', 'rrhh', 'Faltas, permisos, incapacidades y retardos: por qué, qué día y quién.', repAusentismo],
+  clima: ['🙂', 'Clima laboral', 'rrhh', 'Qué opina tu gente por tema y departamento, sin nombres.', repClima],
+  salidas: ['🚪', 'Encuestas de salida', 'rrhh', 'Por qué se va la gente y si se pudo evitar.', repSalidas],
   reclutamiento: ['👤', 'Efectividad de reclutamiento', 'rrhh', 'Del contacto a la garantía.', repReclutamiento],
   ventas: ['📤', 'Ventas y seguimiento', 'ventas', 'Correos, citas, ventas y seguimientos que urgen.', repVentas],
   almacen: ['📦', 'Almacén', 'almacen', 'Existencias, valor y lo que hay que resurtir.', repAlmacen],

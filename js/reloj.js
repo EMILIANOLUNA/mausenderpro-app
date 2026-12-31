@@ -2,8 +2,10 @@
 import * as n from './nucleo.js';
 import * as b from './bodega.js';
 import { ed25519 } from './libs.js';
+import { RELOJ } from './textos.js';
 const { txt, num, deFecha, fmt, Aviso, bytes, hex, b64, p2 } = n;
-export const GEN = 'reloj_gente.xlsx', TUR = 'turnos.xlsx', SOL = 'reloj_solicitudes.xlsx', AJ = 'datos/reloj_ajustes.json', PUN = 'datos/reloj_puntos.json';
+export const GEN = 'reloj_gente.xlsx', TUR = 'turnos.xlsx', SOL = 'reloj_solicitudes.xlsx', AJ = 'datos/reloj_ajustes.json', PUN = 'datos/reloj_puntos.json', AUT = 'datos/reloj_autorizados.json';
+export const { RANGOS, ACCIONES } = RELOJ;
 const CAMPOS = ['previa', 'punto', 'n', 'persona', 'momento', 'tipo', 'medio', 'corrige', 'motivo', 'quien', 'aviso'], VENTANA = 30, B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 export const tablaDe = m => `datos/checadas_${m.slice(0, 4)}.json`;
 
@@ -17,6 +19,25 @@ const hoy0 = () => n.hoy();
 export const gente = eq => eq.filas(GEN).filter(x => !deFecha(x.Hasta) || deFecha(x.Hasta) >= hoy0()).sort((a, z) => txt(a.Nombre).localeCompare(txt(z.Nombre)));
 const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 export const ajustes = eq => eq.json(AJ);
+
+// ---- quien puede que, y que aparatos son reloj. Igual que datos/reloj.py
+export const perfil = eq => { const r = n.rolDe(eq.lic); return r !== 'colaborador' ? r : eq.tiene('rrhh') && eq.puede('editar') ? 'rh' : 'reloj'; };
+export const puede = (eq, que) => ACCIONES[que][1].includes(perfil(eq));
+const exige = (eq, que) => { if (!puede(eq, que)) throw new Aviso(`Tu rango no permite esto: ${ACCIONES[que][0].toLowerCase()}. Pídelo a tu líder o al administrador.`); };
+export function conPermiso(eq, k = eq._rl && eq._rl.id) { const a = eq.json(AUT); return k in a ? !!a[k].si : !Object.keys(a).length && num((eq.json(PUN)[k] || {}).n) > 0; }
+export async function autorizar(eq, k, si, nombre) {
+  exige(eq, 'aparatos'); const a = eq.json(AUT), ps = eq.json(PUN), d = new Date(), cuando = sello(d), r = { quien: txt(eq.lic.nombre) || 'Titular', cuando };
+  if (!Object.keys(a).length) for (const [q, v] of Object.entries(ps)) if (q !== k && num(v.n) > 0) await eq.poner(AUT, q, { ...r, si: true });     // la primera vez, los que ya se usaban se quedan
+  await eq.poner(AUT, k, si ? { ...r, si: true } : { ...r, si: false, hasta: cuando }); if (txt(nombre) && ps[k]) await eq.poner(PUN, k, { ...ps[k], nombre: txt(nombre) });
+}
+export async function nombrar(eq, nombre, pide) { const r = await abrir(eq), p = eq.json(PUN)[r.id] || {}; await eq.poner(PUN, r.id, { ...p, nombre: txt(nombre) || 'Tableta', desde: p.desde || fmt(hoy0()), publica: r.pub, ...(pide ? { pide: fmt(hoy0()) } : {}) }); }
+export function aparatos(eq) {
+  const a = eq.json(AUT), yo = eq._rl && eq._rl.id, usados = new Set(partes(eq, eq._rl || { diario: {} }).filter(x => x.tipo === 'Checada').map(x => x.punto)), o = ['pide', 'si', 'no'];
+  return Object.entries(eq.json(PUN)).filter(([k, x]) => k in a || x.pide || usados.has(k)).map(([k, x]) => ({ clave: k, nombre: txt(x.nombre) || 'Reloj', estado: conPermiso(eq, k) ? 'si' : k in a ? 'no' : 'pide', n: num(x.n), este: k === yo })).sort((p, q) => o.indexOf(p.estado) - o.indexOf(q.estado) || p.nombre.localeCompare(q.nombre));
+}
+const vale = (x, a, hay) => { if (x.tipo !== 'Checada' || !hay) return true; const v = a[x.punto]; return !!v && (!!v.si || !!v.hasta && new Date(x.momento.split('>')[0]) <= new Date(v.hasta)); };
+export const esSalida = async (eq, pin) => { const h = txt(ajustes(eq).salida); return !!h && igual(await hashPin(txt(pin), 'salida'), h); };
+const sello = d => { const o = -d.getTimezoneOffset(), s = o < 0 ? '-' : '+'; return `${iso(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${s}${p2(Math.trunc(Math.abs(o) / 60))}:${p2(Math.abs(o) % 60)}`; };
 
 // ---- este aparato
 export async function abrir(eq) {
@@ -36,7 +57,7 @@ function partes(eq, r = eq._rl) {
 }
 export async function anotar(eq, persona, tipo, medio, ahora = new Date()) {
   if (!eq.puede('editar')) throw new Aviso('Esta cuenta es solo de consulta: no puede registrar checadas.');
-  const r = await abrir(eq), o = -ahora.getTimezoneOffset(), s = o < 0 ? '-' : '+', m = `${iso(ahora)}T${p2(ahora.getHours())}:${p2(ahora.getMinutes())}:${p2(ahora.getSeconds())}${s}${p2(Math.trunc(Math.abs(o) / 60))}:${p2(Math.abs(o) % 60)}`;
+  const r = await abrir(eq), m = sello(ahora);
   const aviso = r.m && ahora < new Date(r.m.split('>')[0]) - 12e4 ? 'La hora del aparato se atrasó' : '', cuerpo = [r.h, r.id, r.n + 1, persona, m, tipo, medio, '', '', '', aviso].join('|'), huella = n.sha256hex(bytes(cuerpo)), v = `${cuerpo}|${huella}|${b64(ed25519.sign(bytes(huella), r.priv))}`, k = `${r.id}-${String(r.n + 1).padStart(7, '0')}`;
   r.diario[k] = v; r.n++; r.h = huella; r.m = m;
   try { await b.guardar(eq.k('reloj_diario'), r.diario); } catch (e) { delete r.diario[k]; eq._rl = null; throw e; }
@@ -46,7 +67,7 @@ export async function anotar(eq, persona, tipo, medio, ahora = new Date()) {
 export async function consolidar(eq, nombre) {
   const r = await abrir(eq), ks = Object.keys(r.diario), pt = eq.json(PUN)[r.id]; if (!ks.length && !nombre) return 0;
   const sid = (t, k) => 's' + n.sha256hex(bytes(`${t}|${k}|0`)).slice(0, 20), cs = ks.map(k => { const t = tablaDe(r.diario[k].split('|')[4]); return { tabla: t, nuevo: sid(t, k), f: { k, v: r.diario[k] } }; });
-  const v = { nombre: nombre || (pt && pt.nombre) || 'Tableta', desde: (pt && pt.desde) || fmt(hoy0()), publica: r.pub, n: r.n, huella: r.h, momento: r.m };
+  const v = { ...(pt || {}), nombre: nombre || (pt && pt.nombre) || 'Tableta', desde: (pt && pt.desde) || fmt(hoy0()), publica: r.pub, n: r.n, huella: r.h, momento: r.m };
   cs.push(pt ? { tabla: PUN, sid: eq.sidJson(PUN, r.id), f: { k: r.id, v }, revive: true } : { tabla: PUN, nuevo: sid(PUN, r.id), f: { k: r.id, v } });
   await eq.aplicar(cs); for (const k of ks) delete r.diario[k]; await b.guardar(eq.k('reloj_diario'), r.diario); return ks.length;
 }
@@ -86,7 +107,7 @@ export function turnoEn(eq, x, dia) {
   return { nombre: txt(t.Nombre), e, s: s <= e ? s + 1440 : s, tol: num(t.Tolerancia), dias: txt(t.Dias) };
 }
 export function dias(eq, x, ini, fin) {          // [{dia, h: turno, m: [{f: hora, clave}]}] El dia cambia cuatro horas antes de la entrada
-  const ls = partes(eq), nulas = new Set(ls.filter(y => y.tipo === 'Anulada').map(y => y.corrige)), r = new Map();
+  const a = eq.json(AUT), hay = Object.keys(a).length > 0, ls = partes(eq).filter(y => vale(y, a, hay)), nulas = new Set(ls.filter(y => y.tipo === 'Anulada').map(y => y.corrige)), r = new Map();
   for (const y of ls) {
     if (y.persona !== txt(x.Clave) || y.tipo === 'Anulada' || nulas.has(y.clave)) continue;
     const f = new Date(y.momento.split('>').at(-1).slice(0, 19)); let d = new Date(f.getFullYear(), f.getMonth(), f.getDate());
@@ -96,7 +117,8 @@ export function dias(eq, x, ini, fin) {          // [{dia, h: turno, m: [{f: hor
   return [...r].map(([d, m]) => ({ dia: new Date(d), h: turnoEn(eq, x, new Date(d)), m: m.sort((a, z) => a.f - z.f || (a.clave < z.clave ? -1 : 1)) })).sort((a, z) => z.dia - a.dia);
 }
 export async function checar(eq, x, medio, ahora = new Date()) {
-  await abrir(eq); const h = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()), a = new Date(h.getFullYear(), h.getMonth(), h.getDate() - 1), ult = Math.max(0, ...dias(eq, x, a, h).flatMap(d => d.m.map(q => +q.f)));
+  await abrir(eq); if (!conPermiso(eq)) throw new Aviso('Este aparato no tiene permiso para registrar. Pídelo a tu encargado.');
+  const h = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()), a = new Date(h.getFullYear(), h.getMonth(), h.getDate() - 1), ult = Math.max(0, ...dias(eq, x, a, h).flatMap(d => d.m.map(q => +q.f)));
   if (ult && ahora - ult >= 0 && ahora - ult < 6e4) throw new Aviso(`Ya quedó registrado a las ${p2(new Date(ult).getHours())}:${p2(new Date(ult).getMinutes())}.`);
   const k = await anotar(eq, txt(x.Clave), 'Checada', medio, ahora), d = dias(eq, x, a, h).find(y => y.m.some(q => q.clave === k)), i = d ? d.m.findIndex(q => q.clave === k) : 0;
   const toca = d && d.h && d.h.dias.includes(String((d.dia.getDay() + 6) % 7)), t = toca && i === 0 ? Math.floor((ahora - ahora % 6e4 - (+d.dia + d.h.e * 6e4)) / 6e4) : 0;
