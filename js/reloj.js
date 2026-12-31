@@ -3,6 +3,7 @@ import * as n from './nucleo.js';
 import * as b from './bodega.js';
 import { ed25519 } from './libs.js';
 import { RELOJ } from './textos.js';
+import { nivel } from './permisos.js';
 const { txt, num, deFecha, fmt, Aviso, bytes, hex, b64, p2 } = n;
 export const GEN = 'reloj_gente.xlsx', TUR = 'turnos.xlsx', SOL = 'reloj_solicitudes.xlsx', AJ = 'datos/reloj_ajustes.json', PUN = 'datos/reloj_puntos.json', AUT = 'datos/reloj_autorizados.json';
 export const { RANGOS, ACCIONES } = RELOJ;
@@ -21,7 +22,7 @@ const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
 export const ajustes = eq => eq.json(AJ);
 
 // ---- quien puede que, y que aparatos son reloj. Igual que datos/reloj.py
-export const perfil = eq => { const r = n.rolDe(eq.lic); return r !== 'colaborador' ? r : eq.tiene('rrhh') && eq.puede('editar') ? 'rh' : 'reloj'; };
+export const perfil = eq => { const r = n.rolDe(eq.lic); const q = r !== 'colaborador' ? r : eq.tiene('rrhh') ? 'rh' : 'reloj'; return ['lider', 'rh'].includes(q) && nivel(eq.lic, 'reloj') === 'ver' ? 'consulta' : q; };
 export const puede = (eq, que) => ACCIONES[que][1].includes(perfil(eq));
 const exige = (eq, que) => { if (!puede(eq, que)) throw new Aviso(`Tu rango no permite esto: ${ACCIONES[que][0].toLowerCase()}. Pídelo a tu líder o al administrador.`); };
 export function conPermiso(eq, k = eq._rl && eq._rl.id) { const a = eq.json(AUT); return k in a ? !!a[k].si : !Object.keys(a).length && num((eq.json(PUN)[k] || {}).n) > 0; }

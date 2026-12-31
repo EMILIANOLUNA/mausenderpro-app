@@ -1,31 +1,32 @@
 // El celular es un equipo mas de la cuenta: escribe solo lo suyo y lee lo de los demas. Mismo formato que la computadora.
 import * as n from './nucleo.js';
 import * as b from './bodega.js';
+import * as pm from './permisos.js';
 
 // Solo lo que se usa aqui. Al agregar una tabla, los celulares vuelven a bajar todo una vez (ver cargar).
 export const TABLAS = {
   ventas: ['crm.xlsx', 'clientes.xlsx', 'correos_dia.xlsx', 'destinatarios.xlsx', 'log_envios.xlsx', 'rebotes_detectados.xlsx', 'depuracion_manual.xlsx', 'plantillas.json', 'cotizaciones.xlsx', 'datos/cotizacion_base.json', 'datos/plantilla_activa.json', 'datos/correos.json', 'datos/respuestas_guardadas.json', 'datos/correo_perfil.json', 'tipificaciones.xlsx'],
   rrhh: ['candidatos.xlsx', 'reclutadores.xlsx', 'organigrama.xlsx', 'vacantes.xlsx', 'capacitaciones.xlsx', 'asistencia.xlsx', 'equipo_asignado.xlsx', 'equipo_historial.xlsx', 'datos/rrhh_metas.json'],
-  facturacion: ['facturas.xlsx', 'gastos_operativos.xlsx', 'presupuestos.xlsx', 'nomina_empleados.xlsx', 'nominas.xlsx', 'nomina_recibos.xlsx', 'nomina_prestamos.xlsx', 'datos/nomina_ajustes.json'],
+  facturacion: ['facturas.xlsx', 'gastos_operativos.xlsx', 'presupuestos.xlsx', 'nomina_empleados.xlsx', 'nominas.xlsx', 'nomina_recibos.xlsx', 'nomina_prestamos.xlsx', 'datos/nomina_ajustes.json', 'cfdi_emitidos.xlsx', 'cfdi_recibidos.xlsx', 'cfdi_pagos.xlsx', 'datos/fiscal.json'],
   almacen: ['inventario.xlsx', 'inventario_movimientos.xlsx', 'almacenes.xlsx'],
   reloj: ['reloj_gente.xlsx', 'turnos.xlsx', 'reloj_solicitudes.xlsx', 'datos/reloj_ajustes.json', 'datos/reloj_puntos.json', 'datos/reloj_autorizados.json', ...[-1, 0, 1].map(i => new Date().getFullYear() + i).filter(a => a >= 2026).map(a => `datos/checadas_${a}.json`)],
   legal: ['legal_documentos.xlsx', 'legal_versiones.xlsx', 'legal_incidentes.xlsx', 'datos/legal_ajustes.json'],
-  general: ['citas.xlsx', 'documentos_equipo.xlsx', 'documentos_leidos.xlsx', 'datos/novedades.json', 'datos/llaves_avisos.json', 'datos/encuestas.json', 'datos/encuestas_respuestas.json', 'datos/encuestas_quien.json'],
+  general: ['datos/accesos.json', 'citas.xlsx', 'documentos_equipo.xlsx', 'documentos_leidos.xlsx', 'datos/novedades.json', 'datos/llaves_avisos.json', 'datos/encuestas.json', 'datos/encuestas_respuestas.json', 'datos/encuestas_quien.json'],
 };
 const DE = Object.fromEntries(Object.entries(TABLAS).flatMap(([a, ts]) => ts.map(t => [t, a])));
 const CON_ID = new Set(['candidatos.xlsx', 'clientes.xlsx', 'facturas.xlsx', 'reclutadores.xlsx', 'gastos_operativos.xlsx', 'presupuestos.xlsx', 'citas.xlsx']);
-const SIN_BITACORA = new Set(['datos/encuestas_respuestas.json', 'datos/encuestas_quien.json', 'datos/novedades.json', 'datos/llaves_avisos.json', 'datos/reloj_puntos.json', ...TABLAS.reloj.filter(t => t.includes('checadas')), 'inventario_movimientos.xlsx', 'log_envios.xlsx', 'destinatarios.xlsx', 'datos/plantilla_activa.json', 'datos/correos.json', 'datos/correo_perfil.json', 'tipificaciones.xlsx']);
+const SIN_BITACORA = new Set(['datos/accesos.json', 'datos/encuestas_respuestas.json', 'datos/encuestas_quien.json', 'datos/novedades.json', 'datos/llaves_avisos.json', 'datos/reloj_puntos.json', ...TABLAS.reloj.filter(t => t.includes('checadas')), 'inventario_movimientos.xlsx', 'log_envios.xlsx', 'destinatarios.xlsx', 'datos/plantilla_activa.json', 'datos/correos.json', 'datos/correo_perfil.json', 'tipificaciones.xlsx']);
 const MAXIMO = 4000, LARGO = 1500, TROZO = 8 << 20;
 const corto = v => { const t = v === null || v === undefined ? '' : typeof v === 'string' ? v : typeof v === 'object' ? n.jsonPy(v) : String(v); return t.length <= LARGO ? t : null; };
 
 export class Equipo {
   constructor(cuenta, empresa) {
     this.cuenta = cuenta; this.e = empresa;
-    this.lic = n.verificar(cuenta.licencia);
+    this.lic = this.lic0 = n.verificar(cuenta.licencia); this.lugar = [];
     empresa.llaves = n.completar(this.lic, empresa.llaves);
     this.carpeta = `MailSenderPro-${(empresa.grupo || '').slice(0, 8)}`;
     this.rama = 'equipo-' + cuenta.equipo + (empresa.id ? '-' + empresa.id : '');
-    this.areas = [...n.areasDe(this.lic), 'general'].filter(a => (empresa.llaves || {})[a]);
+    this.areas = this.areas0 = [...n.areasDe(this.lic), 'general'].filter(a => (empresa.llaves || {})[a]);
     this.d = {}; this.cache = {}; this.llaves = {};
   }
   k(x) { return `${this.e.id || 'principal'}|${x}`; }
@@ -41,11 +42,19 @@ export class Equipo {
     this.i = await b.traer(this.k('indice'), { ramas: {}, mia: {}, rel: 1, sucio: false, vistos: [], ultima: 0 });
     const usa = this.areas.flatMap(a => TABLAS[a]).join();       // si esta version usa mas tablas, hay que traerlas de lo ya subido
     if (this.i.usa !== usa) { if (this.i.ultima) this.i.falta = true; this.i.usa = usa; this.i.ramas = {}; await this.guardarIndice(); }
+    await this.permisos();
     return this;
   }
   guardarIndice() { return b.guardar(this.k('indice'), this.i); }
   tiene(area) { return this.areas.includes(area); }
-  puede(que) { return n.puedeCon(this.lic, que); }
+  puede(que) { return n.puedeCon(this.lic, que) && (!this.lugar[0] || pm.deja(this.lic, que, ...this.lugar)); }       // en la pantalla abierta
+  async permisos() {                            // aplica el ultimo cambio que firmo el dueño; true si es nuevo
+    if (this.lic0.maestra || this.lic0.cliente) return false;
+    const u = pm.ultimo(this); if (!u) return false;
+    this.lic = pm.con(this.lic0, u.d); this.areas = this.areas0.filter(a => a === 'general' || n.areasDe(this.lic).includes(a));
+    if (this.i.cambio === u.t) return false;
+    this.i.cambio = u.t; await this.guardarIndice(); return true;
+  }
 
   // ---- leer
   recs(tabla) {
@@ -74,8 +83,9 @@ export class Equipo {
     for (const c of cambios) {
       const a = DE[c.tabla];
       if (!this.d[a]) throw new n.Aviso('Tu licencia no incluye esa área.');
-      if (!this.puede('editar')) throw new n.Aviso('Tu cuenta es solo de consulta. Pide permiso a tu administrador.');
-      if (c.borrar && !this.puede('borrar')) throw new n.Aviso('Tu cuenta no puede borrar. Pídelo a tu administrador.');
+      if (!n.puedeCon(this.lic, 'editar')) throw new n.Aviso('Tu cuenta es solo de consulta. Pide permiso a tu administrador.');
+      if (!pm.dejaTabla(this.lic, 'editar', c.tabla, this.lugar)) throw new n.Aviso('Esto solo lo puedes mirar. Pide permiso a tu administrador.');
+      if (c.borrar && !(n.puedeCon(this.lic, 'borrar') && pm.dejaTabla(this.lic, 'borrar', c.tabla, this.lugar))) throw new n.Aviso('Tu cuenta no puede borrar. Pídelo a tu administrador.');
       if (c.sid && !c.revive && !this.fila(c.tabla, c.sid)) throw new n.Aviso('Ese registro ya no existe. Puede que alguien lo haya borrado.');
     }
     for (const c of cambios) {
@@ -325,10 +335,10 @@ export class Equipo {
 
   // ---- movimientos y avisos
   movimientos() {
-    const vigila = n.rolDe(this.lic) === 'administrador' || n.rolDe(this.lic) === 'lider', r = [];
+    const vigila = n.rolDe(this.lic) === 'administrador' || n.rolDe(this.lic) === 'lider', suyo = n.rolDe(this.lic) === 'lider' ? pm.equipoDe(this, this.lic.nombre) : null, r = [];
     for (const a of this.areas) {
       const d = this.d[a].mov;
-      for (const [eq, ms] of [['', d.mios], ...(vigila ? Object.entries(d.otros) : [])]) for (const m of ms) r.push({ ...m, area: a, id: `${a}|${eq}|${m.n}`, mio: !eq });
+      for (const [eq, ms] of [['', d.mios], ...(vigila ? Object.entries(d.otros) : [])]) for (const m of ms) if (!eq || !suyo || suyo(m.u)) r.push({ ...m, area: a, id: `${a}|${eq}|${m.n}`, mio: !eq });
       if (vigila) for (const [eq, x] of Object.entries(d.alterados || {})) r.push({ a: 'alterado', t: '', s: '', q: 'La bitácora de ese equipo fue borrada o modificada', n: 0, f: x.f, u: x.u, e: '', area: a, id: `${a}|${eq}|alterado`, mio: false });
     }
     r.sort((x, y) => y.f - x.f || y.n - x.n);

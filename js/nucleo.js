@@ -39,7 +39,7 @@ export async function abrir(llave, area, nombre, crudo) {
 export const nombreAdjunto = (llaveCruda, ficha) => hex(hmac(sha256, llaveCruda, bytes(ficha))).slice(0, 40) + '.msb';
 
 // ---- licencia
-function firmado(token, publica) {
+export function firmado(token, publica) {
   try {
     const [c, f] = String(token).split('.').map(d64);
     return ed25519.verify(f, c, deHex(publica)) ? JSON.parse(texto(c)) : null;
@@ -47,7 +47,7 @@ function firmado(token, publica) {
 }
 export function verificar(token, publica = CLAVE_PUBLICA) {
   token = String(token || '');
-  if (!token.includes('|')) return firmado(token, publica);
+  if (!token.includes('|')) { const a = firmado(token, publica); return a && a.cambio ? null : a; }        // un cambio de permisos no es una licencia
   const i = token.indexOf('|'), c = firmado(token.slice(i + 1), publica);
   const h = c && c.cliente && c.delegado ? firmado(token.slice(0, i), c.delegado) : null;
   if (!h || h.cuenta !== c.cuenta || !h.maquina || !(h.lugar > 1 && h.lugar <= (c.lugares || 1))) return null;
@@ -56,6 +56,8 @@ export function verificar(token, publica = CLAVE_PUBLICA) {
   if (c.vence) r.vence = c.vence;
   return r;
 }
+// Con que llave firma el dueño de estos datos
+export function publicaDe(token) { const d = firmado(String(token || '').split('|').at(-1), CLAVE_PUBLICA) || {}; return d.cliente ? d.delegado : CLAVE_PUBLICA; }
 export async function abrirAcceso(crudo, codigo, avance) {
   if (texto(crudo.subarray(0, 8)) !== 'MSLIC001') throw new Aviso('Ese archivo no es un acceso de MauSenderPro. Busca el que termina en .mslic.');
   const k = await scryptAsync(bytes(String(codigo).replace(/\s+/g, '')), crudo.subarray(8, 24), { N: 2 ** 15, r: 8, p: 1, dkLen: 32, onProgress: avance });

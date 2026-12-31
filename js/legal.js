@@ -1,7 +1,7 @@
 // Legal, documentos del equipo y equipo asignado. Repite datos/legal.py y datos/equipo.py; prueba_celular.py compara.
 import * as n from './nucleo.js';
 import * as d from './datos.js';
-import { BASICOS, TIPOS, GRUPOS, TIPOS_INC, CON_DATOS } from './textos_oficina.js';
+import { BASICOS, TIPOS, GRUPOS, TIPOS_INC } from './textos_oficina.js';
 const { txt, num, deFecha, fmt, hoy, Aviso } = n;
 export { BASICOS, TIPOS, GRUPOS, TIPOS_INC };
 export const DOCS = 'legal_documentos.xlsx', VERS = 'legal_versiones.xlsx', INC = 'legal_incidentes.xlsx', PUB = 'documentos_equipo.xlsx', ACU = 'documentos_leidos.xlsx', AJ = 'datos/legal_ajustes.json', EQ = 'equipo_asignado.xlsx', HIS = 'equipo_historial.xlsx';
@@ -72,5 +72,4 @@ export async function regresar(eq, x, estado = 'Disponible', condicion = 'Bueno'
   await eq.aplicar([{ tabla: EQ, sid: x.SID, f: { Estado: estado, Persona: '', Nombre: '', Departamento: '', Desde: '' } }, { tabla: HIS, f: { Clave: n.id(10), Equipo: txt(x.Clave), Que: estado === 'Perdido' ? 'Lo perdió' : 'Regreso', Persona: txt(x.Persona), Nombre: txt(x.Nombre), Fecha: fmt(hoy()), Condicion: condicion, Detalle: detalle, Quien: yo(eq) } }]);
 }
 
-// ---- permisos por puesto: igual que ve() en datos/puestos.py
-export function ve(l, pantalla) { if (n.rolDe(l) === 'administrador') return true; const s = new Set((l.permisos || {}).sin || []); return !s.has(pantalla) && !(['reportes', 'inteligencia'].includes(pantalla) && CON_DATOS.some(x => s.has(x))); }
+export { ve } from './permisos.js';
