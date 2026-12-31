@@ -1,11 +1,11 @@
 // Cuentas y reglas de cada modulo. Las mismas que datos/almacen.py, personal.py y las pantallas de la computadora.
 import { txt, num, nor, deFecha, fmt, fmtHora, hoy, dias, id, Aviso } from './nucleo.js';
+import { DESARROLLO } from './textos_oficina.js';
 
 export const ETAPAS = ['Contacto', 'Entrevista', 'Reagendado', 'Contratado', 'En garantia', 'Garantia cumplida', 'Rechazado', 'Descartado', 'Ya no respondio'];
 export const RESULTADOS = ['Cita agendada', 'Venta cerrada', 'Seguimiento pendiente', 'Sin respuesta', 'No interesado'];
 export const ESTADOS_FACTURA = ['Enviada', 'Pendiente de cobro', 'Pago parcial', 'Cobrada', 'Cancelada', 'Sustituida'];
-export const CATEGORIAS = { 'Nómina / Sueldos': ['Reclutadores', 'Administrativo', 'Dirección', 'Otro'], 'Operación': ['Renta', 'Servicios (luz/agua/internet)', 'Papelería', 'Equipo', 'Otro'],
-  'Publicidad y Marketing': ['Redes sociales', 'Google Ads', 'Diseño', 'Impresos', 'Otro'], 'Otros gastos variables': ['Viáticos', 'Comisiones', 'Imprevistos', 'Otro'] };
+export const CATEGORIAS = DESARROLLO.CATEGORIAS;
 export const TIPOS_DOC = ['CV', 'INE', 'CURP', 'RFC / Constancia fiscal', 'NSS / IMSS', 'Acta de nacimiento', 'Comprobante de domicilio', 'Comprobante de estudios', 'Cartas de recomendación', 'Licencia de conducir', 'Contrato', 'Otro'];
 const CONTRATO = ['Contratado', 'En garantia', 'Garantia cumplida'], AVANZO = ['Entrevista', 'Reagendado', ...CONTRATO];
 const ABIERTAS = ['Enviada', 'Pendiente de cobro', 'Pago parcial'];

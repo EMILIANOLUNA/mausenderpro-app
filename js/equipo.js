@@ -5,6 +5,7 @@ import * as d from './datos.js';
 import * as av from './avisos.js';
 import * as rl from './reloj.js';
 import * as en from './encuestas.js';
+import * as ds from './desarrollo.js';
 const { txt, fmt, hoy, p2, Aviso } = n;
 const TONO = { 5: 'rojo', 4: 'naranja', 3: 'azul', 2: '' }, DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const hm = f => `${p2(f.getHours())}:${p2(f.getMinutes())}`;
@@ -20,7 +21,7 @@ export function equipo(x) {
     if (!listos()) return { t: 'Avisos del equipo', atras: 1, c: vacio('Abriendo los avisos...') };
     const l = av.lista(eq()), p = av.pendientes(eq()), otros = l.filter(a => !p.includes(a)).slice(0, 40);
     const fila = a => `<button class="t" data-a="ir" data-v="avisoequipo" data-k="${a.clave}"><div class="x"><b class="${TONO[av.TIPOS[a.q].urg]}">${h(titulo(a))}</b><span class="g p">${h(a.f.slice(8, 10) + '/' + a.f.slice(5, 7))}</span></div><div class="s">${h([a.mio ? 'Lo avisaste tú' : a.de, a.motivo, a.detalle].filter(Boolean).join(' · ').slice(0, 110))}</div></button>`;
-    return { t: 'Avisos del equipo', atras: 1, mas: edita() ? 'avnuevo' : '', c: (edita() ? '<div class="fila"><button class="b a" data-a="avnuevo">Avisar algo</button></div>' : '') + (p.length ? '<h2>Por atender</h2>' + p.map(fila).join('') : vacio('No tienes avisos pendientes.', 'Aquí llega si alguien podría irse, si piden una baja, y los comunicados.')) + (otros.length ? '<h2>Anteriores</h2>' + otros.map(fila).join('') : '') };
+    return { t: 'Avisos del equipo', atras: 1, mas: edita() ? 'avnuevo' : '', c: (edita() ? '<div class="fila"><button class="b a" data-a="avnuevo">Avisar algo</button></div>' : '') + (p.length ? '<h2>Por atender</h2>' + p.map(fila).join('') : vacio('No tienes avisos pendientes.', 'Aquí llega si alguien podría irse, o si piden una baja. Los comunicados están en Intranet.')) + (otros.length ? '<h2>Anteriores</h2>' + otros.map(fila).join('') : '') };
   }
   function vAviso({ k }) {
     const a = av.lista(eq()).find(y => y.clave === k); if (!a) return { t: 'Aviso', atras: 1, c: vacio('Este aviso ya no está.') };
@@ -29,7 +30,7 @@ export function equipo(x) {
     return { t: av.TIPOS[a.q].n, atras: 1, c: `<div class="t"><b class="${TONO[av.TIPOS[a.q].urg]}">${h(titulo(a))}</b><p style="margin:8px 0">${h(a.detalle)}</p>${dato('Motivo', a.motivo)}${dato('Fecha', a.fecha)}${dato('Avisó', `${a.mio ? 'Tú' : a.de}, ${a.f.slice(8, 10)}/${a.f.slice(5, 7)} a las ${a.f.slice(11, 16)}`)}</div>`
       + Object.entries(a.estados).map(([q, e]) => `<h2>${av.NOMBRE[q]}</h2><div class="t"><div class="x"><span>${h(av.TIPOS[a.q].pide[q] || '')}</span>${etiqueta(av.ESTADOS[e.e], { n: 'naranja', p: 'azul', a: 'verde', r: '' }[e.e])}</div>${e.por ? `<div class="s">${h(e.por)}${e.n ? ': ' + h(e.n) : ''}</div>` : ''}${a.tocan.includes(q) && edita() ? `<div class="fila"><button class="b" data-a="avestado" data-k="${q}" data-v="p">Lo estoy viendo</button><button class="b v" data-a="avestado" data-k="${q}" data-v="a">Ya quedó</button></div><button class="b" data-a="avestado" data-k="${q}" data-v="r">No procede</button>` : ''}</div>`).join('') };
   }
-  const NUEVO = { riesgo: ['Alguien podría irse', 'Dice que busca otro trabajo, lo notas desanimado'], solicitud: ['Pedir una baja', 'Recursos Humanos decide y te contesta'], conducta: ['Falta o mala conducta', 'Para que Recursos Humanos la revise'], comunicado: ['Comunicado para todos', 'Un mensaje que ve todo el equipo'] };
+  const NUEVO = { riesgo: ['Alguien podría irse', 'Dice que busca otro trabajo, lo notas desanimado'], solicitud: ['Pedir una baja', 'Recursos Humanos decide y te contesta'], conducta: ['Falta o mala conducta', 'Para que Recursos Humanos la revise'] };
 
   // ------------------------------------------------------------------ reloj
   let audio = null; const sonido = () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* sin sonido */ } };
@@ -47,11 +48,11 @@ export function equipo(x) {
   async function abrirReloj() {
     const e = eq(), r = await rl.abrir(e), v = vivo = { modo: 'checar', x: null, num: '', pin: '', flujo: null, ocupado: false, vuelve: 0, cons: 0 };
     if (!e.json(rl.PUN)[r.id]) await rl.consolidar(e, 'Tableta').catch(console.error);
-    app.innerHTML = `<div class="rl"><div class="rl1"><div class="g" id="rle">${h(rl.ajustes(e).empresa || e.e.nombre || '')}</div><div id="rlh"></div><div class="g" id="rld"></div><div class="rlv"><video playsinline muted autoplay></video><span class="p" id="rlc">Tu pase o credencial aquí</span></div></div><div class="rl2"><div id="rlt"></div><div class="fila"><button class="b" data-r="mios">Mis registros</button><button class="b" data-r="activar">Activar pase</button>${en.abierta(e) ? '<button class="b a" data-r="encuesta">Encuesta</button>' : ''}</div></div><button class="rls" data-r="salir" aria-label="Cerrar el reloj">Salir</button></div>`;
+    app.innerHTML = `<div class="rl"><div class="rl1"><div class="g" id="rle">${h(rl.ajustes(e).empresa || e.e.nombre || '')}</div><div id="rlh"></div><div class="g" id="rld"></div><div class="rlv"><video playsinline muted autoplay></video><span class="p" id="rlc">Tu pase o credencial aquí</span></div></div><div class="rl2"><div id="rlt"></div><div class="fila"><button class="b" data-r="mios">Mis registros</button><button class="b" data-r="activar">Activar pase</button>${en.abierta(e) ? '<button class="b a" data-r="encuesta">Encuesta</button>' : ''}${ds.muro(e, hoy(), '').length ? '<button class="b" data-r="muro">Avisos</button>' : ''}${ds.hayExamenes(e) ? '<button class="b a" data-r="examen">Mis exámenes</button>' : ''}</div></div><button class="rls" data-r="salir" aria-label="Cerrar el reloj">Salir</button></div>`;
     const q = s => app.querySelector(s), tic = () => { if (vivo !== v) return; const a = new Date(); q('#rlh').textContent = hm(a); q('#rld').textContent = `${DIAS[a.getDay()]} ${a.getDate()} de ${MESES[a.getMonth()]} · ${p2(a.getSeconds())} s`; setTimeout(tic, 1000 - a % 1000); };
     const luego = s => { clearTimeout(v.vuelve); v.vuelve = setTimeout(() => vivo === v && inicio(), s * 1000); };
     const pedir = (t, s = '') => { q('#rlt').innerHTML = `<h1>${h(t)}</h1><div class="rln">${s === 'pin' ? '●'.repeat(v.pin.length) || '&nbsp;' : h(v.num) || '&nbsp;'}</div><p id="rlm" class="rojo"></p>${TEC}`; };
-    const texto = () => v.modo === 'salir' ? (pedir('¿Cerrar el reloj? Escribe el PIN del encargado', 'pin'), q('#rlt').insertAdjacentHTML('beforeend', '<button class="b v" data-r="inicio">Seguir checando</button>')) : v.x || v.fase === 'pin' ? pedir(v.x ? `Hola, ${txt(v.x.Nombre).split(' ')[0]}. Escribe tu PIN` : 'Escribe tu PIN', 'pin') : v.fase === 'codigo' ? (q('#rlt').innerHTML = `<h1>Muestra a la cámara el código de activación de tu teléfono</h1><p class="g">A unos 25 cm, de frente y sin reflejos. Si la pantalla brilla mucho, bájale el brillo.</p><p id="rlm" class="rojo"></p><button class="b" data-r="inicio">Cancelar</button>`) : pedir({ checar: 'Escribe tu número', mios: 'Mis registros: escribe tu número', activar: 'Activar pase: escribe tu número' }[v.modo]);
+    const texto = () => v.modo === 'salir' ? (pedir('¿Cerrar el reloj? Escribe el PIN del encargado', 'pin'), q('#rlt').insertAdjacentHTML('beforeend', '<button class="b v" data-r="inicio">Seguir checando</button>')) : v.x || v.fase === 'pin' ? pedir(v.x ? `Hola, ${txt(v.x.Nombre).split(' ')[0]}. Escribe tu PIN` : 'Escribe tu PIN', 'pin') : v.fase === 'codigo' ? (q('#rlt').innerHTML = `<h1>Muestra a la cámara el código de activación de tu teléfono</h1><p class="g">A unos 25 cm, de frente y sin reflejos. Si la pantalla brilla mucho, bájale el brillo.</p><p id="rlm" class="rojo"></p><button class="b" data-r="inicio">Cancelar</button>`) : pedir({ checar: 'Escribe tu número', mios: 'Mis registros: escribe tu número', activar: 'Activar pase: escribe tu número', examen: 'Mis exámenes: escribe tu número' }[v.modo]);
     const suena = bien => { try { const a = audio; if (!a) return; a.resume(); for (const [i, f] of (bien ? [880, 1320] : [240]).entries()) { const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * .13; o.frequency.value = f; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + (bien ? .16 : .4)); o.connect(g).connect(a.destination); o.start(t); o.stop(t + .5); } } catch { /* sin sonido */ } };
     const inicio = (modo = 'checar') => { clearTimeout(v.vuelve); Object.assign(v, { modo, x: null, num: '', pin: '', fase: 'numero', quien: null, medio: 'N' }); q('.rl').classList.remove('ver'); q('.rl').classList.toggle('sal', modo === 'salir'); texto(); if (modo === 'salir') { v.fase = 'pin'; texto(); luego(12); } else if (modo !== 'checar') luego(30); guarda(); };
     const mal = er => { if (!(er instanceof Aviso)) console.error(er); suena(false); const m = q('#rlm'); if (m) m.textContent = er instanceof Aviso ? er.message : 'Algo salió mal. Intenta otra vez.'; };
@@ -63,6 +64,12 @@ export function equipo(x) {
       clearTimeout(v.vuelve); v.fase = 'encuesta'; const r = await en.preguntar(s, h); if (vivo !== v) return; if (!r) return inicio();
       try { await en.contestar(e, s.id, r, txt(y.Clave), txt(y.Departamento)); grande('Gracias', '', s.tipo === 'clima' ? 'Tus respuestas quedaron guardadas sin tu nombre.' : 'Tus respuestas le llegan solo a Recursos Humanos.', 'verde'); x.programar(500); } catch (er) { if (!(er instanceof Aviso)) console.error(er); grande('No se guardó', txt(y.Nombre), er instanceof Aviso ? er.message : 'Intenta otra vez.', 'naranja'); }
     };
+    const examen = async y => {
+      const l = ds.examenesDe(e, txt(y.Clave)); if (!l.length) { grande('Todo listo', txt(y.Nombre), 'No tienes exámenes por contestar.', 'verde'); return; }
+      clearTimeout(v.vuelve); v.fase = 'encuesta'; const s = l[0], r = await en.preguntar(s, h); if (vivo !== v) return; if (!r) return inicio();
+      try { await ds.contestarExamen(e, s.id, txt(y.Clave), r); grande('Listo', txt(y.Nombre), 'Recursos Humanos te da tu calificación.', 'verde'); x.programar(500); } catch (er) { if (!(er instanceof Aviso)) console.error(er); grande('No se guardó', txt(y.Nombre), er instanceof Aviso ? er.message : 'Intenta otra vez.', 'naranja'); }
+    };
+    const verMuro = () => { v.modo = 'muro'; v.fase = 'muro'; q('#rlt').innerHTML = `<h1>Avisos</h1><div class="rll">${ds.muro(e, hoy(), '').slice(0, 12).map(y => `<div class="t"><b>${(ds.TIPOS[txt(y.Tipo)] || ['📢'])[0]} ${h(y.Titulo)}</b><p style="margin:4px 0;white-space:pre-line">${h(y.Texto)}</p><span class="g p">${h(txt(y.Fecha).slice(0, 10))}</span></div>`).join('')}</div><button class="b v" data-r="inicio">Listo</button>`; luego(60); };
     const mios = y => {
       const z = hoy(), ds = rl.dias(e, y, new Date(z.getFullYear(), z.getMonth(), z.getDate() - 14), z), so = e.filas(rl.SOL).filter(s => txt(s.Persona) === txt(y.Clave)).slice(-3); v.quien = y;
       q('#rlt').innerHTML = `<h1>${h(txt(y.Nombre))}</h1><div class="rll">${so.map(s => `<p class="naranja p">Pediste corregir el ${h(s.Fecha)}: ${h(txt(s.Estado).toLowerCase())}. ${h(s.Respuesta)}</p>`).join('')}${ds.map(k => `<div class="t"><b>${DIAS[k.dia.getDay()].slice(0, 3)} ${p2(k.dia.getDate())}/${p2(k.dia.getMonth() + 1)}</b> &nbsp; ${k.m.map(q_ => hm(q_.f)).join(', ')}</div>`).join('') || '<p class="g">Sin registros en 15 días.</p>'}</div><div class="fila"><button class="b a" data-r="corregir">Pedir corrección</button><button class="b" data-r="inicio">Listo</button></div>`; luego(45);
@@ -71,21 +78,21 @@ export function equipo(x) {
       if (v.modo === 'salir') { if (await rl.esSalida(e, v.pin)) { await cerrar(true); x.bloquear(); return; } if (v.pin.length !== 6) throw new Aviso('Ese no es el PIN.'); await b.esMiPin(v.pin); await cerrar(true); pintar(true); return; }
       if (v.fase === 'numero') { if (!v.num) return; v.fase = 'pin'; texto(); luego(20); return; }
       const y = await rl.porPin(e, v.x ? v.x.Numero : v.num, v.pin);
-      if (v.modo === 'mios') return mios(y); if (v.modo === 'encuesta') { encuesta(y); return; } if (v.modo === 'activar') { v.quien = y; v.x = null; v.fase = 'codigo'; q('.rl').classList.add('ver'); texto(); luego(180); return; }
+      if (v.modo === 'mios') return mios(y); if (v.modo === 'encuesta') { encuesta(y); return; } if (v.modo === 'examen') { examen(y); return; } if (v.modo === 'activar') { v.quien = y; v.x = null; v.fase = 'codigo'; q('.rl').classList.add('ver'); texto(); luego(180); return; }
       await checa(y, v.x ? 'C' : 'N');
     };
     const solo = async f => { if (v.ocupado) return; v.ocupado = true; try { await f(); } catch (er) { mal(er); v.pin = ''; const c = q('.rln'); if (c && v.fase === 'pin') c.innerHTML = '&nbsp;'; } v.ocupado = false; };
     v.codigo = s => solo(async () => {
       if (v.modo === 'activar' && v.fase === 'codigo') { await rl.activarPase(e, v.quien, s); grande('Pase activado', txt(v.quien.Nombre), 'Desde ahora solo muestra tu teléfono.', 'verde'); x.programar(500); return; }
-      if (v.modo === 'salir') inicio();                   // alguien toco Salir por accidente: el siguiente pase lo quita
+      if (['salir', 'muro'].includes(v.modo)) inicio();                   // alguien toco Salir por accidente: el siguiente pase lo quita
       if (v.fase === 'pin' || v.fase === 'encuesta' || q('.rlg') || v.quien) return;
       const c = await rl.leerCodigo(e, s); if (c.que === 'alta') throw new Aviso('Ese es el código para activar. Toca Activar pase.');
       if (c.que === 'credencial') { v.x = c.x; v.fase = 'pin'; v.pin = ''; texto(); luego(20); return; }
-      if (v.modo === 'mios') mios(c.x); else if (v.modo === 'encuesta') encuesta(c.x); else await checa(c.x, 'P');
+      if (v.modo === 'mios') mios(c.x); else if (v.modo === 'encuesta') encuesta(c.x); else if (v.modo === 'examen') examen(c.x); else await checa(c.x, 'P');
     });
     app.firstChild.addEventListener('click', ev => { sonido();
       const t = ev.target.closest('[data-t]'), r_ = ev.target.closest('[data-r]');
-      if (r_) { const a = r_.dataset.r; if (a === 'contestar') return encuesta(v.toca); if (a === 'corregir') return pideCorreccion(v.quien); return inicio(a === 'inicio' ? 'checar' : a); }
+      if (r_) { const a = r_.dataset.r; if (a === 'contestar') return encuesta(v.toca); if (a === 'corregir') return pideCorreccion(v.quien); if (a === 'muro') return verMuro(); return inicio(a === 'inicio' ? 'checar' : a); }
       if (!t || v.ocupado) return; const k = t.dataset.t, c = v.fase === 'pin' ? 'pin' : 'num';
       if (k === 'Listo') return solo(listo); v[c] = k === '⌫' ? v[c].slice(0, -1) : (v[c] + k).slice(0, 8); const o = q('.rln'); if (o) o.innerHTML = c === 'pin' ? '●'.repeat(v.pin.length) || '&nbsp;' : v.num || '&nbsp;';
     });
@@ -104,9 +111,9 @@ export function equipo(x) {
 
   const A = {
     avnuevo: async () => {
-      const q = await elegir('¿Qué quieres avisar?', Object.entries(NUEVO).map(([v, [t, s]]) => ({ v, t, s }))); if (!q) return; const com = q === 'comunicado', ns = eq().tiene('rrhh') ? d.nodos(eq()).filter(y => txt(y.Tipo) === 'Persona').map(y => txt(y.Nombre)).sort() : []; let faltan = [];
-      const cs = com ? [['titulo', 'Título'], ['detalle', 'Mensaje', 'area', [], 1]] : [['persona', '¿De quién se trata?', 'lista', ns, 1], ...(q === 'riesgo' ? [['motivo', 'Por qué', 'elige', ['Sueldo', 'Trato con su jefe', 'Horario', 'Transporte', 'Otra oferta', 'Familia', 'Otro']]] : []), ['detalle', 'Qué viste o qué pasó', 'area', [], q !== 'riesgo']];
-      if (await formulario(NUEVO[q][0], cs, {}, 'Avisar', async r => { faltan = await av.reportar(eq(), q, r.persona, r.detalle, { titulo: r.titulo, motivo: r.motivo }); return 1; }, com ? '<p class="g p">Lo ve todo el equipo.</p>' : '<p class="g p">Va cerrado: solo lo abre el área que lo atiende.</p>')) { await av.cargar(eq()); hecho(faltan.length ? `Avisado. Falta que ${faltan.map(a => av.NOMBRE[a]).join(' y ')} abra esta versión.` : 'Avisado'); }
+      const q = await elegir('¿Qué quieres avisar?', Object.entries(NUEVO).map(([v, [t, s]]) => ({ v, t, s }))); if (!q) return; const ns = eq().tiene('rrhh') ? d.nodos(eq()).filter(y => txt(y.Tipo) === 'Persona').map(y => txt(y.Nombre)).sort() : []; let faltan = [];
+      const cs = [['persona', '¿De quién se trata?', 'lista', ns, 1], ...(q === 'riesgo' ? [['motivo', 'Por qué', 'elige', ['Sueldo', 'Trato con su jefe', 'Horario', 'Transporte', 'Otra oferta', 'Familia', 'Otro']]] : []), ['detalle', 'Qué viste o qué pasó', 'area', [], q !== 'riesgo']];
+      if (await formulario(NUEVO[q][0], cs, {}, 'Avisar', async r => { faltan = await av.reportar(eq(), q, r.persona, r.detalle, { titulo: r.titulo, motivo: r.motivo }); return 1; }, '<p class="g p">Va cerrado: solo lo abre el área que lo atiende.</p>')) { await av.cargar(eq()); hecho(faltan.length ? `Avisado. Falta que ${faltan.map(a => av.NOMBRE[a]).join(' y ')} abra esta versión.` : 'Avisado'); }
     },
     avestado: async ({ k, v }) => { const a = av.lista(eq()).find(y => y.clave === cima().k); let t = ''; if (v !== 'p') { const r = await formulario(v === 'a' ? 'Ya quedó' : 'No procede', [['t', 'Escribe qué se hizo. Lo lee quien avisó', 'area', [], v === 'r']], {}, 'Guardar', async y => y); if (!r) return; t = r.t; } await av.atender(eq(), a, k, v, t); await av.cargar(eq()); hecho('Guardado'); },
     rlpide: async () => { const r = await formulario('Pedir permiso', [['n', '¿Dónde está este aparato?', 'text', [], 1]], { n: 'Entrada principal' }, 'Pedir', async y => y); if (r) { await rl.nombrar(eq(), r.n, true); hecho('Se pidió permiso'); } },

@@ -1,27 +1,35 @@
 // Que ve y que puede cada quien. Igual que datos/puestos.py y datos/accesos.py; prueba_celular.py los compara.
 import * as n from './nucleo.js';
 import { PERMISOS } from './textos.js';
-export const ARCHIVO = 'datos/accesos.json', { SECCIONES, DE_TABLA, CON_DATOS, RESUMEN } = PERMISOS;
+export const ARCHIVO = 'datos/accesos.json', { SECCIONES, DE_TABLA, CON_DATOS, RESUMEN, HEREDA } = PERMISOS;
 const ORDEN = { no: 0, ver: 1, cambiar: 2, todo: 3 }, PIDE = { editar: 2, borrar: 3 };
 const min = l => l.reduce((a, x) => ORDEN[x] < ORDEN[a] ? x : a);
 
+export function heredar(p) {                    // un acceso de antes de las pantallas nuevas: lo mismo que en Personal
+  p = p || {}; if ((p.v ?? 1) >= 2 || !((p.sin || []).length || Object.keys(p.det || {}).length || Object.keys(p.sec || {}).length)) return p;
+  const sin = new Set(p.sin || []), det = { ...(p.det || {}) }, no = Object.entries((p.sec || {}).personal || {}).filter(x => x[1] === 'no').map(x => x[0]);
+  for (const [k, padre] of Object.entries(HEREDA)) if (sin.has(padre) || k === 'compensacion' && no.length || k === 'capacitacion' && no.includes('Capacitación')) sin.add(k); else if (det[padre]) det[k] ??= det[padre];
+  return { ...p, sin: [...sin].sort(), det, v: 2 };
+}
+const per = l => heredar(l.permisos);
+
 export function ve(l, p) {
   if (n.rolDe(l) === 'administrador') return true;
-  const q = l.permisos || {}, sin = new Set(q.sin || []), sec = q.sec || {}, tapa = new Set([...sin, ...Object.keys(sec).filter(k => Object.values(sec[k]).includes('no'))]);
+  const q = per(l), sin = new Set(q.sin || []), sec = q.sec || {}, tapa = new Set([...sin, ...Object.keys(sec).filter(k => Object.values(sec[k]).includes('no'))]);
   if (sin.has(p) || RESUMEN.includes(p) && CON_DATOS.some(x => tapa.has(x))) return false;
   const m = SECCIONES[p]; return !m || m.some(s => (sec[p] || {})[s] !== 'no');
 }
 export function nivel(l, p, s) {
-  const rol = n.rolDe(l), q = l.permisos || {}; if (rol === 'administrador') return 'todo'; if (!ve(l, p)) return 'no';
+  const rol = n.rolDe(l), q = per(l); if (rol === 'administrador') return 'todo'; if (!ve(l, p)) return 'no';
   return min([rol === 'consulta' ? 'ver' : q.borrar ?? true ? 'todo' : 'cambiar', (q.det || {})[p] || 'todo', s && ((q.sec || {})[p] || {})[s] || 'todo']);
 }
 export function deja(l, que, p, s) {
   if (n.rolDe(l) === 'administrador') return true;
-  return que === 'exportar' ? n.puedeCon(l, que) && !((l.permisos || {}).exp || []).includes(p) : ORDEN[nivel(l, p, s)] >= PIDE[que];
+  return que === 'exportar' ? n.puedeCon(l, que) && !(per(l).exp || []).includes(p) : ORDEN[nivel(l, p, s)] >= PIDE[que];
 }
 // Las pantallas del celular juntan varias pestañas de la computadora: con una escondida, aqui no se abre
-const JUNTAS = new Set(['legal', 'contabilidad', 'estadisticas', 'inteligencia']);
-export const abre = (l, p, s) => nivel(l, p, s) !== 'no' && (s || !JUNTAS.has(p) || n.rolDe(l) === 'administrador' || !Object.values(((l.permisos || {}).sec || {})[p] || {}).includes('no'));
+const JUNTAS = new Set(['legal', 'seguridad', 'contabilidad', 'estadisticas', 'inteligencia']);
+export const abre = (l, p, s) => nivel(l, p, s) !== 'no' && (s || !JUNTAS.has(p) || n.rolDe(l) === 'administrador' || !Object.values((per(l).sec || {})[p] || {}).includes('no'));
 export function dejaTabla(l, que, tabla, [p, s] = []) {
   const suyas = DE_TABLA[tabla]; if (p && deja(l, que, p, s)) return true;
   return !suyas || !suyas.includes(p) && suyas.some(x => deja(l, que, x));
