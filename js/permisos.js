@@ -1,15 +1,16 @@
 // Que ve y que puede cada quien. Igual que datos/puestos.py y datos/accesos.py; prueba_celular.py los compara.
 import * as n from './nucleo.js';
 import { PERMISOS } from './textos.js';
-export const ARCHIVO = 'datos/accesos.json', { SECCIONES, DE_TABLA, CON_DATOS, RESUMEN, HEREDA } = PERMISOS;
+export const ARCHIVO = 'datos/accesos.json', { SECCIONES, DE_TABLA, CON_DATOS, RESUMEN, HEREDA, APARATO } = PERMISOS;
 const ORDEN = { no: 0, ver: 1, cambiar: 2, todo: 3 }, PIDE = { editar: 2, borrar: 3 };
 const min = l => l.reduce((a, x) => ORDEN[x] < ORDEN[a] ? x : a);
 
 export function heredar(p) {                    // un acceso de antes de las pantallas nuevas: lo mismo que en Personal
-  p = p || {}; if ((p.v ?? 1) >= 2 || !((p.sin || []).length || Object.keys(p.det || {}).length || Object.keys(p.sec || {}).length)) return p;
+  p = p || {}; if ((p.v ?? 1) < 3 && APARATO.every(k => (p.sin || []).includes(k))) p = { ...p, sin: [...new Set([...p.sin, 'chat', 'tareas'])].sort() };
+  if ((p.v ?? 1) >= 2 || !((p.sin || []).length || Object.keys(p.det || {}).length || Object.keys(p.sec || {}).length)) return p;
   const sin = new Set(p.sin || []), det = { ...(p.det || {}) }, no = Object.entries((p.sec || {}).personal || {}).filter(x => x[1] === 'no').map(x => x[0]);
   for (const [k, padre] of Object.entries(HEREDA)) if (sin.has(padre) || k === 'compensacion' && no.length || k === 'capacitacion' && no.includes('Capacitación')) sin.add(k); else if (det[padre]) det[k] ??= det[padre];
-  return { ...p, sin: [...sin].sort(), det, v: 2 };
+  return { ...p, sin: [...sin].sort(), det, v: 3 };
 }
 const per = l => heredar(l.permisos);
 

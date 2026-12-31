@@ -9,7 +9,7 @@ export const T = 'datos/novedades.json', PUB = 'datos/llaves_avisos.json', NOMBR
 export const ESTADOS = { n: 'Nuevo', p: 'En proceso', a: 'Atendido', r: 'No procede' };
 const AREAS = ['rrhh', 'facturacion'], yo = eq => txt(eq.lic.nombre) || 'Titular', sello = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 19); };
 
-async function raiz(eq) {                       // lo mio: solo lo abre este celular
+export async function raiz(eq) {                       // lo mio: solo lo abre este celular
   if (eq._yo) return eq._yo;
   let r = await b.traer(eq.k('avisos_yo')); if (!r) await b.guardar(eq.k('avisos_yo'), r = b64(n.azar(32)));
   return eq._yo = d64(r);
@@ -21,10 +21,13 @@ export async function cerrar(datos, para, clave) {
   for (const [quien, pub] of Object.entries(para)) { const e = n.azar(32), ep = x25519.getPublicKey(e); r.s[quien] = b64(junta(ep, await n.cifrar(await llave(x25519.getSharedSecret(e, pub), ep, pub), k, clave))); }
   return r;
 }
+export async function destapar(p, v, c, clave) {     // p: mi llave privada; v: la llave del contenido, cerrada para mi
+  const ep = v.subarray(0, 32), k = await n.descifrar(await llave(x25519.getSharedSecret(p, ep), ep, x25519.getPublicKey(p)), v.subarray(32), clave); return JSON.parse(n.texto(await n.descifrar(await n.llaveAES(k), d64(c), clave)));
+}
 export async function abrir(eq, x, clave) {
   for (const quien of Object.keys(x.s || {}).sort((a, z) => (a === 'yo') - (z === 'yo'))) {
     if (quien !== 'yo' && !eq.tiene(quien)) continue;
-    try { const v = d64(x.s[quien]), p = await privada(eq, quien), ep = v.subarray(0, 32), k = await n.descifrar(await llave(x25519.getSharedSecret(p, ep), ep, x25519.getPublicKey(p)), v.subarray(32), clave); return JSON.parse(n.texto(await n.descifrar(await n.llaveAES(k), d64(x.c), clave))); } catch { /* no es para mi */ }
+    try { return await destapar(await privada(eq, quien), d64(x.s[quien]), x.c, clave); } catch { /* no es para mi */ }
   }
   return null;
 }
