@@ -2,7 +2,7 @@
 import * as n from './nucleo.js';
 import * as d from './datos.js';
 import { simple, yo } from './legal.js';
-import { gente } from './chat.js';
+import { gente, grupos, expandir } from './chat.js';
 import { TAREAS } from './textos.js';
 const { txt, num, deFecha, fmt, Aviso } = n;
 export const TAR = 'tareas.xlsx', { MIDE, PRIORIDAD, PASOS_GRUPO } = TAREAS;
@@ -55,7 +55,7 @@ export function lista(eq, estado = 'Abierta', hoy = n.hoy()) {
 export const porHacer = eq => lista(eq).filter(x => x.mia);
 const toca = (eq, x) => { if (!eq.puede('editar')) throw new Aviso('Tu cuenta es solo de consulta.'); if (!x) throw new Aviso('Esa tarea ya no existe.'); if (!esMia(eq, x) && !manda(eq, x)) throw new Aviso('Esa tarea es de otra persona.'); if (txt(x.Estado) !== 'Abierta') throw new Aviso('Esa tarea ya está cerrada.'); };
 export async function guardar(eq, r) {
-  const para = [...new Set(r.para.map(q => txt(q)).filter(Boolean))], m = r.mide || 'mano'; if (!txt(r.titulo)) throw new Aviso('Escribe qué hay que hacer.'); if (!para.length) throw new Aviso('Elige para quién es.');
+  const para = [...new Set(expandir(eq, r.para).map(q => txt(q)).filter(Boolean))], m = r.mide || 'mano'; if (!txt(r.titulo)) throw new Aviso('Escribe qué hay que hacer.'); if (!para.length) throw new Aviso('Elige para quién es.');
   if (!puedeAsignar(eq) && para.some(q => simple(q) !== simple(yo(eq)))) throw new Aviso('A otras personas les asigna su líder, Recursos Humanos o el administrador. Puedes ponerte tareas a ti.');
   if (r.limite && deFecha(r.limite) < n.hoy()) throw new Aviso('La fecha en que se termina ya pasó.'); if (MIDE[m][2] && !r.liga) throw new Aviso(MIDE[m][2]); const meta = Math.trunc(num(r.meta)); if (MIDE[m][3] && !(meta >= 1 && meta <= 1e5)) throw new Aviso('Escribe cuántos son la meta, con número.');
   const ps = m === 'pasos' ? txt(r.pasos).split('\n').map(q => q.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 40).map(t => ({ t: t.slice(0, 160), h: false })) : []; if (m === 'pasos' && !ps.length) throw new Aviso('Escribe los pasos, uno en cada renglón.');
@@ -84,7 +84,7 @@ export function tareas(x) {
   const A = {
     tareanueva: async () => {
       const e = eq(), mide = await elegir('¿Cómo se mide el avance?', Object.entries(MIDE).filter(([, v]) => !v[0] || e.tiene(v[0])).map(([v, z]) => ({ v, t: z[1] }))); if (!mide) return; const ops = MIDE[mide][2] ? opciones(e, mide) : []; if (MIDE[mide][2] && !ops.length) throw new Aviso('Todavía no hay ninguna abierta para elegir.');
-      const otros = puedeAsignar(e), ns = [...new Set([yo(e), ...(e.tiene('rrhh') ? d.nodos(e).filter(q => txt(q.Tipo) === 'Persona').map(q => txt(q.Nombre)).sort() : []), ...gente(e)])];
+      const otros = puedeAsignar(e), ns = [...new Set([yo(e), ...(e.tiene('rrhh') ? d.nodos(e).filter(q => txt(q.Tipo) === 'Persona').map(q => txt(q.Nombre)).sort() : []), ...gente(e), ...(otros ? grupos(e, true).map(g => 'Todos en ' + g.n) : [])])];
       if (await formulario('Nueva tarea', [['titulo', '¿Qué hay que hacer?', 'text', [], 1], ['detalle', 'Detalles, si hacen falta', 'area'], ...(otros ? [['para', '¿Para quién?', 'lista', ns, 1]] : []), ['limite', '¿Para cuándo?', 'fecha'], ['prioridad', 'Prioridad', 'elige', PRIORIDAD], ...(ops.length ? [['liga', MIDE[mide][2], 'elige', ops, 1]] : []), ...(MIDE[mide][3] ? [['meta', '¿Cuántos son la meta?', 'num', [], 1]] : []), ...(mide === 'pasos' ? [['pasos', 'Pasos, uno en cada renglón', 'area', [], 1]] : [])],
         { para: yo(e), prioridad: PRIORIDAD[0], liga: ops.length ? ops[0].v : '' }, 'Asignar', async r => { await guardar(e, { ...r, para: [r.para || yo(e)], mide }); return 1; }, '<p class="g p">No pongas sueldos, sanciones ni enfermedades.</p>')) hecho('Tarea asignada');
     },

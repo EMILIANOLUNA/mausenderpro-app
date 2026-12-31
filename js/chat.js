@@ -4,9 +4,11 @@ import * as b from './bodega.js';
 import * as av from './avisos.js';
 import { x25519, hmac, sha256 } from './libs.js';
 import { simple, yo } from './legal.js';
+import * as pm from './permisos.js';
+import { CHAT } from './textos.js';
 const { txt, Aviso, bytes, b64, d64, hex, deHex } = n;
-export const T = 'datos/chat.json', LL = 'datos/chat_llaves.json', TODOS = 'todos', LARGO = 2000;
-export const AREAS = { ventas: 'Ventas', rrhh: 'Recursos Humanos', facturacion: 'Finanzas', almacen: 'Almacén', reloj: 'Reloj checador', legal: 'Legal' };
+export const T = 'datos/chat.json', LL = 'datos/chat_llaves.json', OR = 'datos/chat_grupos.json', TODOS = 'todos', LARGO = 2000;
+export const AREAS = { ventas: 'Ventas', rrhh: 'Recursos Humanos', facturacion: 'Finanzas', almacen: 'Almacén', legal: 'Legal' };
 const h16 = x => n.sha256hex(bytes(x)).slice(0, 16), sello = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 23); };
 export const directa = (a, c) => 'd:' + h16([simple(a), simple(c)].sort().join('|')), marca = (conv, quien) => `v|${conv}|${h16('chat|' + simple(quien))}`;
 
@@ -17,13 +19,46 @@ export async function presentar(eq) {
 }
 const aparatos = (eq, quien) => Object.entries(eq.json(LL)).filter(([, x]) => x && simple(x.n) === simple(quien) && /^[0-9a-f]{64}$/.test(x.k || ''));
 export const gente = eq => { const r = {}; for (const x of Object.values(eq.json(LL))) if (x && x.n && simple(x.n) !== simple(yo(eq))) r[simple(x.n)] ||= x.n; return Object.values(r).sort((a, z) => a.localeCompare(z)); };
+// ---- grupos, areas propias, niveles y permisos
+const MAXIMO = 60, es = (a, z) => simple(a) === simple(z), edita = eq => { if (!eq.puede('editar')) throw new Aviso('Tu cuenta es solo de consulta.'); };
+export const dirige = eq => n.rolDe(eq.lic) === 'administrador';
+export const grupos = (eq, todos = false) => Object.entries(eq.json(OR)).filter(([k, x]) => k.startsWith('g:') && x && x.n && (todos && dirige(eq) || (x.g || []).some(q => es(q, yo(eq))))).map(([id, x]) => ({ id, ...x })).sort((a, z) => (a.t !== 'area') - (z.t !== 'area') || a.n.localeCompare(z.n));
+export const reglas = eq => { const x = eq.json(OR).reglas || {}; return { nivel: CHAT.NIVEL[x.nivel] ? x.nivel : 'libre', todos: CHAT.EN_TODOS[x.todos] ? x.todos : 'todos' }; };
+const accesos = (eq, q) => pm.todos(eq).filter(d => es(d.nombre, q));
+export function nivel(eq, q) { if (es(q, yo(eq))) return dirige(eq) ? 3 : n.rolDe(eq.lic) === 'lider' ? 2 : 1; const l = accesos(eq, q); return l.length ? Math.max(...l.map(d => ({ administrador: 3, lider: 2 })[d.rol] || 1)) : aparatos(eq, q).length ? 3 : 1; }
+export const jefe = (eq, q) => es(q, yo(eq)) ? txt((eq.lic.permisos || {}).jefe) : accesos(eq, q).map(d => txt((d.permisos || {}).jefe)).find(Boolean) || '';
+const cp = (de, para) => `p|${h16('chat|' + simple(de))}|${h16('chat|' + simple(para))}`;
+export function freno(eq, para) {
+  const r = reglas(eq).nivel, a = nivel(eq, yo(eq)), z = nivel(eq, para); if (r === 'libre' || z <= a || es(jefe(eq, yo(eq)), para) || r === 'direccion' && z < 3) return '';
+  const p = eq.json(OR)[cp(yo(eq), para)] || {}; if (p.e === 's' || (eq._ch || []).some(m => m.t === directa(yo(eq), para) && !m.mio)) return '';
+  const q = jefe(eq, yo(eq)) || 'el administrador'; return { p: `Ya pediste permiso. Falta que lo autorice ${q}.`, n: 'No se autorizó. Habla con tu jefe.' }[p.e] || `Está en un nivel más alto. Pide permiso y lo autoriza ${q}.`;
+}
+export const sePuedePedir = (eq, para) => !!freno(eq, para) && (eq.json(OR)[cp(yo(eq), para)] || {}).e !== 'p';
+export async function pedir(eq, para, x) { edita(eq); if (!freno(eq, para)) throw new Aviso('Ya le puedes escribir.'); if (!txt(x).trim()) throw new Aviso('Di para qué necesitas escribirle.'); await eq.poner(OR, cp(yo(eq), para), { de: yo(eq), para, x: txt(x).trim().slice(0, 300), e: 'p', f: sello() }); }
+export const permisos = eq => Object.entries(eq.json(OR)).filter(([k, x]) => k.startsWith('p|') && x && (dirige(eq) || es(jefe(eq, x.de), yo(eq)))).sort((a, z) => (a[1].e !== 'p') - (z[1].e !== 'p') || a[1].de.localeCompare(z[1].de));
+export const porAutorizar = eq => permisos(eq).filter(([, x]) => x.e === 'p' && (es(jefe(eq, x.de), yo(eq)) || !jefe(eq, x.de) && dirige(eq)));
+export async function autorizar(eq, k, si) { edita(eq); const x = permisos(eq).find(q => q[0] === k); if (!x) throw new Aviso('Eso lo autoriza su jefe directo o el administrador.'); if (si === null) await eq.quitar(OR, k); else await eq.poner(OR, k, { ...x[1], e: si ? 's' : 'n', quien: yo(eq), f: sello() }); }
+export const mandaEn = (eq, x) => dirige(eq) || x.t === 'grupo' && es(x.de, yo(eq)) && eq.puede('editar');
+export function posibles(eq) { const r = {}; for (const q of [yo(eq), ...gente(eq), ...pm.todos(eq).map(d => d.nombre), ...(eq.tiene('rrhh') ? eq.filas('organigrama.xlsx').filter(q => !txt(q.Baja) && txt(q.Tipo) === 'Persona').map(q => txt(q.Nombre)) : [])]) if (q) r[simple(q)] ||= q; return Object.values(r).sort((a, z) => a.localeCompare(z)); }
+export async function guardarGrupo(eq, nombre, quienes, id = '') {
+  edita(eq); const antes = id ? eq.json(OR)[id] : null, v = {}; if (id && !antes) throw new Aviso('Ese grupo ya no existe.'); if (antes && !mandaEn(eq, antes)) throw new Aviso('Lo cambia quien lo creó o el administrador.');
+  nombre = txt(nombre).trim().replace(/\s+/g, ' ').slice(0, 60); if (!nombre) throw new Aviso('Ponle nombre.'); if (grupos(eq, true).some(x => es(x.n, nombre) && x.id !== id) || Object.values(AREAS).some(a => es(a, nombre)) && antes && antes.t === 'area') throw new Aviso('Ya hay uno con ese nombre.');
+  const ajeno = antes && dirige(eq) && !es(antes.de, yo(eq)); for (const q of [...(ajeno || antes && antes.t === 'area' ? [] : [yo(eq)]), ...quienes].map(q => txt(q).trim().replace(/\s+/g, ' ')).filter(Boolean)) v[simple(q)] ||= q;
+  const l = Object.values(v); if (l.length < (antes && antes.t === 'area' ? 1 : 2)) throw new Aviso('Elige al menos a una persona más.'); if (l.length > MAXIMO) throw new Aviso(`Caben ${MAXIMO} personas. Para algo más grande usa Todo el equipo.`);
+  const ya = new Set((antes ? antes.g : []).map(simple)); for (const q of l) if (!ya.has(simple(q)) && !es(q, yo(eq)) && !dirige(eq)) { const no = freno(eq, q); if (no) throw new Aviso(`No puedes agregar a ${q}. ${no}`); }
+  id ||= 'g:' + n.id(12); await eq.poner(OR, id, { n: nombre, t: antes ? antes.t : 'grupo', r: antes ? antes.r || '' : '', g: l, de: antes ? antes.de : yo(eq), f: sello() }); return id;
+}
+export async function quitarGrupo(eq, id) { if (!mandaEn(eq, eq.json(OR)[id] || {})) throw new Aviso('Lo quita quien lo creó o el administrador.'); await eq.quitar(OR, id); }
+export async function salir(eq, id) { edita(eq); const x = eq.json(OR)[id]; if (!x || x.t === 'area') throw new Aviso('De un área te quita el administrador.'); await eq.poner(OR, id, { ...x, g: x.g.filter(q => !es(q, yo(eq))) }); }
+export function expandir(eq, l) { const r = {}, por = Object.fromEntries(grupos(eq, true).map(x => [simple('Todos en ' + x.n), x.g])); for (const q of l) for (const y of por[simple(q)] || [q]) r[simple(y)] ||= y; return Object.values(r); }
+
 const conocidos = eq => b.traer(eq.k('chat_conocidos'), {});
 export const confirmar = async (eq, quien) => b.guardar(eq.k('chat_conocidos'), { ...await conocidos(eq), [simple(quien)]: aparatos(eq, quien).map(x => x[1].k) });
 export async function aparatoNuevo(eq, quien) { const a = (await conocidos(eq))[simple(quien)]; return !!a && a.length > 0 && aparatos(eq, quien).some(x => !a.includes(x[1].k)); }
 
 async function abrir(eq, x, k) {
   if (x.t === TODOS) return JSON.parse(n.texto(d64(x.c)));
-  if (x.t.startsWith('a:')) return eq.tiene(x.t.slice(2)) ? JSON.parse(n.texto(await n.descifrar(await deArea(eq, x.t.slice(2)), d64(x.c), k))) : null;
+  if (x.t.startsWith('a:')) return AREAS[x.t.slice(2)] && eq.tiene(x.t.slice(2)) ? JSON.parse(n.texto(await n.descifrar(await deArea(eq, x.t.slice(2)), d64(x.c), k))) : null;
   const v = (x.s || {})[eq.cuenta.equipo]; return v ? av.destapar(await mia(eq), d64(v), x.c, k) : null;
 }
 // Abrirlos tarda un instante: se hace al sincronizar y se guarda en eq._ch hasta que cambie la tabla
@@ -39,11 +74,11 @@ export async function cargar(eq) {
 }
 export function conversaciones(eq) {
   const d = eq.json(T), por = {}; for (const m of eq._ch || []) (por[m.t] ||= []).push(m);
-  const r = [{ id: TODOS, nombre: 'Todo el equipo', tipo: 'equipo' }, ...Object.entries(AREAS).filter(([a]) => eq.tiene(a)).map(([a, nombre]) => ({ id: 'a:' + a, nombre, tipo: 'area' }))], ns = Object.fromEntries(gente(eq).map(q => [directa(yo(eq), q), q]));
+  const r = [{ id: TODOS, nombre: 'Todo el equipo', tipo: 'equipo' }, ...Object.entries(AREAS).filter(([a]) => eq.tiene(a)).map(([a, nombre]) => ({ id: 'a:' + a, nombre, tipo: 'area' })), ...grupos(eq).map(x => ({ id: x.id, nombre: x.n, tipo: x.t === 'area' ? 'propia' : 'grupo' }))], ns = Object.fromEntries(gente(eq).map(q => [directa(yo(eq), q), q]));
   for (const [c, l] of Object.entries(por)) if (c.startsWith('d:')) ns[c] ||= l.at(-1).mio ? l.at(-1).a : l.at(-1).de;
   r.push(...Object.entries(ns).filter(x => x[1]).map(([id, nombre]) => ({ id, nombre, tipo: 'persona' })));
   for (const x of r) { const l = por[x.id] || [], v = (d[marca(x.id, yo(eq))] || {}).f || ''; x.ultimo = l.at(-1) || null; x.nuevos = l.filter(m => !m.mio && m.f > v).length; }
-  const o = { equipo: 0, area: 1, persona: 2 }; return [...r.filter(x => x.ultimo).sort((a, z) => a.ultimo.f < z.ultimo.f ? 1 : -1), ...r.filter(x => !x.ultimo).sort((a, z) => o[a.tipo] - o[z.tipo] || a.nombre.localeCompare(z.nombre))];
+  const o = { equipo: 0, area: 1, propia: 2, grupo: 3, persona: 4 }; return [...r.filter(x => x.ultimo).sort((a, z) => a.ultimo.f < z.ultimo.f ? 1 : -1), ...r.filter(x => !x.ultimo).sort((a, z) => o[a.tipo] - o[z.tipo] || a.nombre.localeCompare(z.nombre))];
 }
 export function mensajes(eq, conv, cuantos = 100) {
   const l = (eq._ch || []).filter(m => m.t === conv).slice(-cuantos); if (!conv.startsWith('d:') || !l.length) return l;
@@ -56,8 +91,13 @@ export async function mandar(eq, texto, conv = TODOS, para = '') {
   if (para) {
     if (simple(para) === simple(yo(eq))) throw new Aviso('Elige a otra persona.');
     const l = aparatos(eq, para); if (!l.length) throw new Aviso(`${para} todavía no abre esta versión de la app. En cuanto la abra le podrás escribir.`);
+    if (freno(eq, para)) throw new Aviso(freno(eq, para));
     conv = directa(yo(eq), para); await confirmar(eq, para); c = await av.cerrar(datos, Object.fromEntries([...l, ...aparatos(eq, yo(eq))].map(([e, x]) => [e, deHex(x.k)])), clave);
-  } else if (conv.startsWith('a:')) { if (!eq.tiene(conv.slice(2))) throw new Aviso('Esa conversación es de otra área.'); c = { c: b64(await n.cifrar(await deArea(eq, conv.slice(2)), bytes(JSON.stringify(datos)), clave)) }; } else c = { c: b64(bytes(JSON.stringify(datos))) };
+  } else if (conv.startsWith('g:')) {
+    const g = grupos(eq).find(x => x.id === conv); if (!g) throw new Aviso('Ya no estás en ese grupo.');
+    c = await av.cerrar(datos, Object.fromEntries([...g.g, yo(eq)].flatMap(q => aparatos(eq, q)).map(([e, x]) => [e, deHex(x.k)])), clave);
+  } else if (conv === TODOS && reglas(eq).todos === 'lideres' && nivel(eq, yo(eq)) < 2) throw new Aviso('En Todo el equipo solo escriben los líderes y dirección.');
+  else if (conv.startsWith('a:')) { if (!AREAS[conv.slice(2)] || !eq.tiene(conv.slice(2))) throw new Aviso('Esa conversación es de otra área.'); c = { c: b64(await n.cifrar(await deArea(eq, conv.slice(2)), bytes(JSON.stringify(datos)), clave)) }; } else c = { c: b64(bytes(JSON.stringify(datos))) };
   await eq.poner(T, clave, { f: sello(), t: conv, ...c }); await cargar(eq); return clave;
 }
 export async function leer(eq, conv) {
@@ -68,20 +108,22 @@ export async function borrar(eq, clave) { const m = (eq._ch || []).find(x => x.c
 
 // ================================================================ pantallas
 export function chat(x) {
-  const { h, etiqueta, vacio, elegir, confirmar: segura, hecho, pintar, programar, app, falla } = x, eq = () => x.eq(), cima = () => x.pila().at(-1), IC = { equipo: '👥', area: '🏷', persona: '👤' }, borrador = {};
+  const { h, etiqueta, vacio, formulario, elegir, confirmar: segura, hecho, pintar, programar, app, falla } = x, eq = () => x.eq(), cima = () => x.pila().at(-1), IC = { equipo: '👥', area: '🏷', propia: '🏷', grupo: '🔒', persona: '👤' }, borrador = {};
   let abriendo = false, reloj = 0, vueltas = 0; const lista = () => { if (listo(eq())) return true; if (!abriendo) { abriendo = true; cargar(eq()).catch(console.error).finally(() => { abriendo = false; pintar(); }); } return !!eq()._ch; };
   const cuando = f => f.slice(0, 10) === sello().slice(0, 10) ? f.slice(11, 16) : `${f.slice(8, 10)}/${f.slice(5, 7)} ${f.slice(11, 16)}`;
   function vChat() {
     if (!lista()) return { t: 'Chat interno', atras: 1, c: vacio('Abriendo...') };
-    return { t: 'Chat interno', atras: 1, c: conversaciones(eq()).map(q => `<button class="t per" data-a="ir" data-v="platica" data-k="${h(q.id)}" data-s="${h(q.tipo === 'persona' ? q.nombre : '')}"><span style="font-size:24px">${IC[q.tipo]}</span><div><div class="x"><b>${h(q.nombre)}</b>${etiqueta(q.nuevos ? `${q.nuevos} ${q.nuevos === 1 ? 'nuevo' : 'nuevos'}` : '', 'naranja')}</div><div class="s">${q.ultimo ? h(`${q.ultimo.mio ? 'Tú: ' : ''}${q.ultimo.x.slice(0, 60)}`) : { equipo: 'Lo lee todo el que usa la app', area: 'Solo quienes tienen esta área', persona: 'Solo ustedes dos' }[q.tipo]}</div></div></button>`).join('')
-      + '<p class="g p">Las personas salen cuando abren esta versión de la app una vez. Los mensajes tardan de unos segundos a un par de minutos y se borran solos a los 90 días.</p>' };
+    const pa = porAutorizar(eq()); return { t: 'Chat interno', atras: 1, mas: eq().puede('editar') ? 'chatgrupo' : '', c: pa.map(([k, y]) => `<div class="t"><b class="naranja">${h(y.de)} quiere escribirle a ${h(y.para)}</b><div class="s">${h(y.x)}</div><div class="fila"><button class="b v" data-a="chatautoriza" data-k="${h(k)}" data-v="1">Autorizar</button><button class="b" data-a="chatautoriza" data-k="${h(k)}" data-v="">No</button></div></div>`).join('') + conversaciones(eq()).map(q => `<button class="t per" data-a="ir" data-v="platica" data-k="${h(q.id)}" data-s="${h(q.tipo === 'persona' ? q.nombre : '')}"><span style="font-size:24px">${IC[q.tipo]}</span><div><div class="x"><b>${h(q.nombre)}</b>${etiqueta(q.nuevos ? `${q.nuevos} ${q.nuevos === 1 ? 'nuevo' : 'nuevos'}` : '', 'naranja')}</div><div class="s">${q.ultimo ? h(`${q.ultimo.mio ? 'Tú: ' : ''}${q.ultimo.x.slice(0, 60)}`) : { equipo: 'Lo lee todo el que usa la app', area: 'Solo quienes tienen esta área', propia: 'Solo la gente del área', grupo: 'Solo sus integrantes', persona: freno(eq(), q.nombre) ? 'Necesitas permiso' : 'Solo ustedes dos' }[q.tipo]}</div></div></button>`).join('')
+      + '<p class="g p">Con + haces un grupo privado. Las personas salen cuando abren esta versión de la app una vez. Los mensajes tardan de unos segundos a un par de minutos y se borran solos a los 90 días.</p>' };
   }
   const globos = conv => { let de = ''; return mensajes(eq(), conv, 80).map(m => { const nom = !m.mio && m.de !== de && !conv.startsWith('d:'); de = m.de; return `<${m.mio ? 'button data-a="chatborrar" data-k="' + m.clave + '"' : 'div'} class="gl ${m.mio ? 'mio' : ''}">${nom ? `<b class="naranja">${h(m.de)}</b>` : ''}<span>${h(m.x)}</span><small>${cuando(m.f)}${m.visto ? ' · Visto' : ''}</small></${m.mio ? 'button' : 'div'}>`; }).join('') || vacio('Todavía no hay mensajes.', 'Escribe el primero.'); };
   function vPlatica({ k, s }) {
     if (!lista()) return { t: s || 'Chat', atras: 1, c: vacio('Abriendo...') };
     const q = conversaciones(eq()).find(y => y.id === k), nombre = q ? q.nombre : s; setTimeout(() => { abajo(); vigila(k); }, 0);
-    return { t: nombre || 'Chat', atras: 1, c: `<p class="g p">${k === TODOS ? 'Lo lee todo el que usa la app.' : k.startsWith('a:') ? `Solo lo leen quienes tienen ${h(nombre)}.` : 'Solo lo leen ustedes dos.'} No mandes contraseñas ni tarjetas.</p><div id="globos">${globos(k)}</div>` + (eq().puede('editar') ? `<div class="escribe"><textarea data-escribe="${h(k)}" rows="1" maxlength="2000" placeholder="Escribe un mensaje" aria-label="Mensaje">${h(borrador[k] || '')}</textarea><button class="b v" data-a="chatmandar">Enviar</button></div>` : '<p class="g p">Tu cuenta es solo de consulta.</p>') };
+    return { t: nombre || 'Chat', atras: 1, der: k.startsWith('g:') ? '<button class="ic" data-a="chatinfo" aria-label="Quiénes están">👥</button>' : '', c: `<p class="g p">${k === TODOS ? 'Lo lee todo el que usa la app.' : k.startsWith('a:') ? `Solo lo leen quienes tienen ${h(nombre)}.` : k.startsWith('g:') ? deGrupo(k) : 'Solo lo leen ustedes dos.'} No mandes contraseñas ni tarjetas.</p><div id="globos">${globos(k)}</div>` + (k.startsWith('d:') && nombre && freno(eq(), nombre) ? `<div class="t"><p>${h(freno(eq(), nombre))}</p>${eq().puede('editar') && sePuedePedir(eq(), nombre) ? '<button class="b a" data-a="chatpedir">Pedir permiso</button>' : ''}</div>` : eq().puede('editar') ? `<div class="escribe"><textarea data-escribe="${h(k)}" rows="1" maxlength="2000" placeholder="Escribe un mensaje" aria-label="Mensaje">${h(borrador[k] || '')}</textarea><button class="b v" data-a="chatmandar">Enviar</button></div>` : '<p class="g p">Tu cuenta es solo de consulta.</p>') };
   }
+  const deGrupo = k => { const g = grupos(eq()).find(q => q.id === k); return g ? `Solo lo leen: ${h(g.g.slice(0, 8).join(', '))}${g.g.length > 8 ? ` y ${g.g.length - 8} más` : ''}.` : 'Ya no estás en este grupo.'; };
+  const fichaGrupo = async (g = {}) => { const e = eq(), l = posibles(e).filter(q => !es(q, yo(e))), ya = (g.g || []).filter(q => !es(q, yo(e))), todos = [...new Set([...ya, ...l])]; return formulario(g.id ? 'Cambiar' : 'Grupo nuevo', [['n', 'Nombre', 'text', [], 1], ...todos.slice(0, 80).map((q, i) => ['g' + i, q, 'check'])], { n: g.n, ...Object.fromEntries(todos.map((q, i) => ['g' + i, ya.includes(q)])) }, 'Guardar', async r => { await guardarGrupo(e, r.n, [...(g.t === 'area' && g.g.some(q => es(q, yo(e))) ? [yo(e)] : []), ...todos.filter((_, i) => r['g' + i])], g.id); return 1; }, '<p class="g p">Solo lo leen quienes agregues, desde este momento.</p>'); };
   const abajo = () => scrollTo(0, document.body.scrollHeight);
   // mientras la platica esta abierta: revisa si llego algo sin tocar lo que se esta escribiendo, y pide lo nuevo cada 15 segundos
   function vigila(conv) {
@@ -98,7 +140,14 @@ export function chat(x) {
       if (s && await aparatoNuevo(eq(), s) && !await segura('Es un aparato nuevo', `${s} empezó a usar el chat en otro aparato. Si tienes duda de que sea suyo, pregúntale por teléfono.`, 'Enviar')) return;
       await mandar(eq(), t, k, s || ''); borrador[k] = ''; c.value = ''; c.style.height = 'auto'; const g = app.querySelector('#globos'); g.innerHTML = g.dataset.v = globos(k); abajo(); programar(200);
     },
+    chatgrupo: async () => { if (await fichaGrupo()) hecho('Grupo creado'); },
+    chatautoriza: async ({ k, v }) => { await autorizar(eq(), k, !!v); hecho(v ? 'Autorizado' : 'No autorizado'); },
+    chatpedir: async () => { const q = cima().s; if (await formulario(`Escribirle a ${q}`, [['x', '¿Para qué necesitas escribirle?', 'area', [], 1]], {}, 'Pedir permiso', async r => { await pedir(eq(), q, r.x); return 1; })) hecho('Permiso pedido'); },
+    chatinfo: async () => {
+      const e = eq(), k = cima().k, g = grupos(e).find(q => q.id === k); if (!g) return; const v = await elegir(g.n, [...(mandaEn(e, g) ? [{ v: 'c', t: 'Cambiar nombre o gente' }, { v: 'q', t: 'Quitarlo', s: 'Nadie podrá abrir esos mensajes' }] : []), ...(g.t === 'grupo' ? [{ v: 's', t: 'Salir del grupo' }] : []), { v: '', t: 'Quiénes están', s: g.g.join(', ') }]);
+      if (v === 'c') { if (await fichaGrupo(g)) hecho('Guardado'); } else if (v === 'q' && await segura('¿Quitarlo?', 'Nadie podrá abrir esos mensajes.', 'Sí, quitar', 1)) { await quitarGrupo(e, k); history.back(); hecho('Quitado'); } else if (v === 's' && await segura('¿Salir del grupo?', 'Dejas de ver sus mensajes.', 'Salir', 1)) { await salir(e, k); history.back(); hecho('Listo'); }
+    },
     chatborrar: async ({ k }) => { if (!eq().puede('borrar')) return; if (await segura('¿Borrar este mensaje?', 'Se quita para todos. Si alguien ya lo leyó, no se le olvida.', 'Borrar', 1)) { await borrar(eq(), k); hecho('Borrado'); } },
   };
-  return { A, V: { chat: vChat, platica: vPlatica }, nuevo: () => eq()._ch ? sinLeer(eq()) : 0, antes: async () => { try { await presentar(eq()); } catch (e) { if (!(e instanceof Aviso)) console.error(e); } }, despues: () => cargar(eq()).catch(console.error) };
+  return { A, V: { chat: vChat, platica: vPlatica }, nuevo: () => eq()._ch ? sinLeer(eq()) + porAutorizar(eq()).length : 0, antes: async () => { try { await presentar(eq()); } catch (e) { if (!(e instanceof Aviso)) console.error(e); } }, despues: () => cargar(eq()).catch(console.error) };
 }

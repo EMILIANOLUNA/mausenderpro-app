@@ -15,7 +15,7 @@ import { tareas } from './tareas.js';
 import * as co from './correo.js';
 import * as ia from './inteligencia.js';
 
-const VERSION = '2026.12.31.28', { txt, num, nor, deFecha, fmt, pesos, Aviso } = n;
+const VERSION = '2026.12.31.30', { txt, num, nor, deFecha, fmt, pesos, Aviso } = n;
 const $ = s => document.querySelector(s), app = $('#app'), hoja = $('#hoja');
 const h = v => txt(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const enApk = !!window.Android, iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
@@ -254,7 +254,7 @@ function pasosGuia() {
   t.push({ k: 'intra', t: 'Reconoce un buen trabajo', x: 'En Más, Intranet, toca Reconocer a alguien. Ahí también llegan los comunicados. Toca una carita para que sepan que lo viste.', e: 'Raúl ayudó a cargar el camión sin que se lo pidieran.', v: 'intranet' });
   if (eq.tiene('rrhh')) t.push({ k: 'onb', t: 'Pasa lista a los nuevos', x: 'En Más, Onboarding, abre el grupo y toca Pasar lista. Toca a cada persona para marcar lo que ya hizo y graduarla.', e: 'Enero 2027: 6 personas.', v: 'onboarding' }, { k: 'ava', t: 'Revisa quién va atrasado', x: 'En Más, Avance y ascensos, sale primero a quién le faltan cursos obligatorios. También ves puntos y quién está listo para subir.', e: 'Luis: le falta Qué hacer en un incendio.', v: 'avance' });
   if (eq.tiene('facturacion')) t.push({ k: 'pre', t: 'Cuida tu presupuesto', x: 'En Más, Presupuesto anual, lo rojo ya se pasó y lo naranja va por pasarse. Se arma en tu computadora.', e: 'Festividades: llevas 85% y falta diciembre.', v: 'presupuesto' });
-  t.push({ k: 'chat', t: 'Escríbele a tu equipo', x: 'En Más, Chat interno, elige Todo el equipo, tu área o a una persona. Lo de dos personas solo lo leen ellas. Tarda unos segundos en llegar.', e: '¿Quién tiene las llaves de la camioneta?', v: 'chat', ok: () => (eq._ch || []).some(m => m.mio) }, { k: 'tarea', t: 'Asigna una tarea', x: 'En Más, Tareas, toca +. Elige cómo se mide: a mano, por pasos, o sola con lo que pasa en la app. Ábrela para anotar cuánto llevas.', e: 'Cubrir una vacante de 4 lugares: con 3 contratados marca 75%.', v: 'tareas', ok: () => eq.filas('tareas.xlsx').length > 0 });
+  t.push({ k: 'chat', t: 'Escríbele a tu equipo', x: 'En Más, Chat interno, elige Todo el equipo, tu área o a una persona. Con + haces un grupo privado. Lo de dos personas solo lo leen ellas. Tarda unos segundos en llegar.', e: '¿Quién tiene las llaves de la camioneta?', v: 'chat', ok: () => (eq._ch || []).some(m => m.mio) }, { k: 'tarea', t: 'Asigna una tarea', x: 'En Más, Tareas, toca +. Elige cómo se mide: a mano, por pasos, o sola con lo que pasa en la app. Ábrela para anotar cuánto llevas.', e: 'Cubrir una vacante de 4 lugares: con 3 contratados marca 75%.', v: 'tareas', ok: () => eq.filas('tareas.xlsx').length > 0 });
   t.push({ k: 'avisar', t: 'Avísale a tu equipo', x: 'En Más, Avisos del equipo, avisa si alguien podría irse, o pide una baja. Solo lo abre el área que lo atiende.', e: 'Diana dice que le ofrecen más en otra empresa.', v: 'avisosequipo' });
   t.push({ k: 'rep', t: 'Lee tu primer reporte', x: 'En Reportes abre Resumen para dirección y cambia el periodo arriba.', e: 'Este mes contra el anterior.', v: 'reportes' });
   if (eq.tiene('almacen')) t.push({ k: 'alm', t: 'Mueve algo de tu almacén', x: 'En Almacén toca la cámara y escanea el código, o busca el producto. Después toca Anotar entrada o salida.', e: 'Prestas una laptop a Carlos.', pes: 'almacen', ok: () => mio('inventario_movimientos.xlsx', 'almacen').length > 0 });
@@ -295,7 +295,7 @@ const Q = equipo({ eq: () => eq, pila: () => pila, h, etiqueta, vacio, formulari
 const O = oficina({ eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, nota, ir, pintar, hecho, entregar, pedirArchivo: a => pedirArchivo(a), foto, crudoDe: a => crudoDe(a) });
 const D = desarrollo({ eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, pintar, hecho, pedirArchivo: a => pedirArchivo(a), foto, crudoDe: a => crudoDe(a), abre: (p, s) => abre(eq.lic, p, s) });
 const S = fiscal({ eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, nota, ir, pintar, hecho, entregar, abre: (p, s) => abre(eq.lic, p, s) });
-const C = chat({ eq: () => eq, pila: () => pila, h, etiqueta, vacio, elegir, confirmar, hecho, pintar, programar: ms => programar(ms), app });
+const C = chat({ eq: () => eq, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, hecho, pintar, programar: ms => programar(ms), app });
 const Y = tareas({ eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, hecho });
 const VISTAS = { ...E.V, ...N.V, ...Q.V, ...O.V, ...S.V, ...D.V, ...C.V, ...Y.V, ficha: vFicha, producto: vProducto, lista: x => vLista(x.k), organigrama: vOrganigrama, persona: vPersona, guia: vGuia, movs: vMovs, nube: vNube, archivo: vArchivo };
 function pestanas() {
