@@ -27,7 +27,9 @@ function numero(aviso = '') {
 }
 async function alta(d) {
   const pub = new Uint8Array(await crypto.subtle.exportKey('raw', d.llave.publicKey)).slice(1);
-  pinta(`<h1>Actívalo en el reloj</h1><ol class="pasos"><li>En el reloj toca <b>Activar pase</b>.</li><li>Escribe tu número, ${+d.numero}, y tu PIN.</li><li>Muestra este código a la cámara.</li></ol><div class="qr" role="img" aria-label="Código de activación">${dibuja(await firma(d, 'MA' + d.numero + b32(pub)))}</div><button class="b v" id="s">El reloj ya dijo: Pase activado</button><button class="b" id="o">Me equivoqué de número</button>`);
+  pinta(`<h1>Actívalo en el reloj</h1><ol class="pasos"><li>Muestra este código a la cámara del reloj, a unos 25 cm.</li><li>El reloj te saluda. Escribe ahí tu PIN.</li><li>Cuando diga <b>Pase activado</b>, toca el botón verde.</li></ol><div class="qr" id="qa" role="img" aria-label="Código de activación"></div><button class="b v" id="s">El reloj ya dijo: Pase activado</button><button class="b" id="o">Me equivoqué de número</button>`);
+  const ma = dibuja(await firma(d, 'MA' + d.numero + b32(pub))); let par = 0;
+  const turno = async () => { const z = $('#qa'); if (!z) return; z.innerHTML = par++ % 4 === 3 ? dibuja(await firma(d, 'MP' + d.numero + String(Math.floor(Date.now() / 30000)).padStart(8, '0'))) : ma; clearTimeout(vuelta); vuelta = setTimeout(turno, 1500); }; turno();
   $('#s').onclick = async () => { await poner('pase', { ...d, listo: true }); if (window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false)) candado({ ...d, listo: true }); else abre(); };
   $('#o').onclick = () => numero();
 }

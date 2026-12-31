@@ -89,10 +89,10 @@ export async function leerCodigo(eq, texto, ahora = Date.now()) {       // {que:
   const roto = new Aviso('No se leyó bien el código. Acércalo otra vez.'); let f;
   if (m[1] === 'MA') { const pub = m[3].slice(0, 103); try { f = d32(m[3].slice(103)); if (m[3].length !== 206 || d32(pub).length !== 64) throw roto; } catch { throw roto; } if (!await verifica(pub, s.slice(0, 111), f)) throw roto; return { que: 'alta', x, pub }; }
   const ms = m[3].slice(0, 8); try { f = d32(m[3].slice(8)); } catch { throw roto; } if (!/^\d{8}$/.test(ms) || m[3].length !== 111) throw roto;
-  if (!txt(x.Pase)) throw new Aviso('Este pase no está activado. Toca Activar pase.');
-  if (!await verifica(txt(x.Pase), s.slice(0, 16), f)) throw new Aviso('Este pase ya no es válido. Actívalo otra vez.');
+  if (!txt(x.Pase)) throw Object.assign(new Aviso('Este pase no está activado. Toca Activar pase.'), { sinActivar: 1 });
+  if (!await verifica(txt(x.Pase), s.slice(0, 16), f)) throw Object.assign(new Aviso('Este pase ya no es válido. En tu teléfono abre Mi pase, toca Cambiar de teléfono y actívalo otra vez.'), { sinActivar: 1 });
   if (Math.abs(+ms - Math.floor(ahora / 1000 / VENTANA)) > 2) throw new Aviso('El código ya venció. Muestra el que tienes ahora. Si sigue igual, revisa la hora de tu teléfono.');
-  if (usados.get(x.Clave) === ms) throw new Aviso('Ese código ya se usó. Espera al siguiente, tarda 30 segundos.');
+  if (usados.get(x.Clave) === ms) throw Object.assign(new Aviso('Ese código ya se usó. Espera al siguiente, tarda 30 segundos.'), { usado: 1 });
   usados.set(x.Clave, ms); return { que: 'pase', x };
 }
 export async function activarPase(eq, x, texto) {

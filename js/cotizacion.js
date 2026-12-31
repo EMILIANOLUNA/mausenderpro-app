@@ -56,17 +56,18 @@ class Hoja {
   parrafo(x, arriba, texto, tam, w, alto, f = 'n', c = TINTA, sangria = 0, centro = null) { renglones(texto, f, tam, w, sangria).forEach((l, i) => { this.linea(x + (i ? sangria : 0), arriba, l, tam, c, centro); arriba += alto; }); return arriba; }
   cabe(alto) { if (this.y + alto > FIN) { this.p.push([]); this.y = 40; } }
 }
-export function paginas(f, cot = null) {
+export function paginas(f, para = null) {             // para: la cotización, o { general, empresa, contacto } para la general a nombre de alguien
+  const cot = para && para.general ? null : para;
   const h = new Hoja(), c = f.color, a = f.acento, rs = (cot || {}).renglones || [], tx = (cot || {}).textos || {}, lleno = v => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length), v = k => lleno(tx[k]) ? tx[k] : f[k], franja = 1010 * K;
   h.r(0, AZ, franja, 78 * K, c); h.r(0, AZ + 78 * K, franja, 46 * K, a); h.r(0, AZ + 124 * K, franja, 37 * K, 'F5F5F5'); h.r(0, AZ + 159 * K, franja, 2 * K, a);
   h.s(0, 48.14, f.marca, 15.56, 'b', 'FFFFFF', 1.73, CENTRO); h.s(0, 69.33, f.lema, T, 'b', a, 1.73, CENTRO);
-  const titulo = tx.titulo ? v('titulo') : !cot ? f.titulo : 'Propuesta Comercial — ' + (rs.length === 1 ? txt(rs[0].puesto) : `${rs.length} vacantes`), sub = (cot ? cot.empresa : f.subtitulo) || '';
+  const titulo = tx.titulo ? v('titulo') : !cot ? f.titulo : 'Propuesta Comercial — ' + (rs.length === 1 ? txt(rs[0].puesto) : `${rs.length} vacantes`), sub = (para || {}).empresa || f.subtitulo || '';
   let tam = 12.1; while (ancho(titulo, 'b', tam) > 540 && tam > 7) tam = r2(tam - .3);
   h.s(0, 91 + (12.1 - tam) / 2, titulo, tam, 'b', 'FFFFFF', 0, CENTRO);
   tam = 9.22; while (ancho(sub, 'b', tam) > 540 && tam > 6) tam = r2(tam - .3);
   h.s(0, 116.1 + (9.22 - tam) / 2, sub, tam, 'b', c, 0, CENTRO);
   if (cot) { const x = cot.folio ? `${cot.folio}   ${cot.fecha}` : cot.fecha || ''; h.s(DE - ancho(x, 'n', T), 139.4, x, T, 'n', '666666'); }
-  h.s(IZ, 139.14, tx.saludo ? tx.saludo : cot && txt(cot.contacto) ? `Estimado(a) ${txt(cot.contacto)}:` : f.saludo, 8.64, 'b');
+  h.s(IZ, 139.14, tx.saludo ? tx.saludo : para && txt(para.contacto) ? `Estimado(a) ${txt(para.contacto)}:` : f.saludo, 8.64, 'b');
   h.y = h.parrafo(IZ, 154.6, v('intro'), T, 524.4, 10.4);
   const seccion = (nombre, minimo) => { h.cabe(minimo); h.s(IZ, h.y, nombre, 10.37, 'b', c); h.r(IZ, h.y + 15.05, 910 * K, K, a); h.y += 20.5; };
   h.y += 8.2; seccion(cot ? 'Tarifas por vacante' : 'Tarifas por nivel de puesto', 90);
@@ -105,7 +106,7 @@ export function paginas(f, cot = null) {
   if (txt(f.aviso)) { h.r(IZ, h.y, 910 * K, 38 * K, a); h.r(IZ + K, h.y + K, 908 * K, 36 * K, SUAVE); h.s(0, h.y + 6.7, f.aviso, T, 'b', c, 0, CENTRO); h.y += 26.8; }
   const d = Math.max(1, Math.trunc(num((cot || {}).vigencia || f.vigencia, 30)));
   h.y = h.parrafo(0, h.y, `**Vigencia de esta propuesta:** ${d} días naturales a partir de la fecha de emisión. Precios y condiciones sujetos a revisión al vencimiento de dicho plazo.`, CH, 524.4, 9.27, 'n', '666666', 0, CENTRO);
-  for (const [x, w, l] of [[IZ, 241.4, [f.firma, f.firma2]], [311.6, 241.6, ['Firma de aceptación', (cot && txt(cot.contacto) ? `**${txt(cot.contacto)}** — ` : '') + ((cot || {}).empresa || 'Responsable de RH del cliente')]]]) { h.r(x, h.y + 6.3, w, .75, '333333'); l.forEach((q, j) => h.parrafo(0, h.y + 21.3 + j * 10.4, q, T, w, 10.4, 'n', TINTA, 0, x + w / 2)); }
+  for (const [x, w, l] of [[IZ, 241.4, [f.firma, f.firma2]], [311.6, 241.6, ['Firma de aceptación', (para && txt(para.contacto) ? `**${txt(para.contacto)}** — ` : '') + ((para || {}).empresa || 'Responsable de RH del cliente')]]]) { h.r(x, h.y + 6.3, w, .75, '333333'); l.forEach((q, j) => h.parrafo(0, h.y + 21.3 + j * 10.4, q, T, w, 10.4, 'n', TINTA, 0, x + w / 2)); }
   h.y += 45.9; h.r(IZ, h.y, 910 * K, 2 * K, a); h.s(0, h.y + 4.8, f.pie, CH, 'n', '888888', 0, CENTRO);
   return h.p;
 }
@@ -115,7 +116,7 @@ const CP = { '€': 128, '‚': 130, 'ƒ': 131, '„': 132, '…': 133, '†': 1
 const cadena = s => '(' + [...s].map(c => CP[c] ?? (c.charCodeAt(0) < 256 ? c.charCodeAt(0) : 63)).map(k => k > 126 || k < 32 || '()\\'.includes(String.fromCharCode(k)) ? '\\' + k.toString(8).padStart(3, '0') : String.fromCharCode(k)).join('') + ')';
 const color = x => [0, 2, 4].map(i => (parseInt(x.slice(i, i + 2), 16) / 255).toFixed(4)).join(' ') + ' rg';
 export function pdf(eq, cot = null) {
-  const f = formato(eq); if (!cot && f.niveles.some(x => x.slice(1, 4).includes('Por definir'))) throw new Aviso('Faltan tus tarifas. En la computadora abre Cotizaciones, Cotización general, Editar formato. Después sincroniza aquí.');
+  const f = formato(eq); if ((!cot || cot.general) && f.niveles.some(x => x.slice(1, 4).includes('Por definir'))) throw new Aviso('Faltan tus tarifas. En la computadora abre Cotizaciones, Cotización general, Editar formato. Después sincroniza aquí.');
   const hojas = paginas(f, cot), o = [], F = { n: 'F1', b: 'F2', i: 'F3', z: 'F4' };
   o[1] = '<</Type/Catalog/Pages 2 0 R>>'; o[2] = `<</Type/Pages/Count ${hojas.length}/Kids[${hojas.map((_, i) => `${7 + i * 2} 0 R`).join(' ')}]>>`;
   ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'ZapfDingbats'].forEach((x, i) => { o[3 + i] = `<</Type/Font/Subtype/Type1/BaseFont/${x}${i < 3 ? '/Encoding/WinAnsiEncoding' : ''}>>`; });
@@ -178,6 +179,6 @@ export function cual(eq, que, tx) { const o = x => JSON.stringify(claves(que).ma
 export function mensajes(eq, x = null, nombre = '') {
   const c = (x || {}).contacto || nombre, e = (x || {}).empresa || '', p = ((x || {}).renglones || []).slice(0, 2).map(r => r.puesto).join(', '), f = formato(eq);
   const d = { '{saludo}': c ? `Buen día, ${c}` : 'Buen día', '{de}': p ? ` para ${p}` : ' con nuestras tarifas por nivel de puesto', '{vigencia}': String((x || {}).vigencia || f.vigencia) };
-  return [['Mi mensaje', f.correo.replace('{coma_contacto}', c ? `, ${c}` : '').replace('{para_empresa}', e ? ` para ${e}` : '')], ...MENSAJES.filter(([m]) => x || !['Pedir que la confirme', 'Mandar la corregida'].includes(m)).map(([m, t]) => [m, Object.entries(d).reduce((q, [k, v]) => q.replaceAll(k, v), t)])];
+  return [['Mi mensaje', f.correo.replace('{coma_contacto}', c ? `, ${c}` : '').replace('{para_empresa}', e ? ` para ${e}` : '')], ...MENSAJES.filter(([m]) => x && !x.general || !['Pedir que la confirme', 'Mandar la corregida'].includes(m)).map(([m, t]) => [m, Object.entries(d).reduce((q, [k, v]) => q.replaceAll(k, v), t)])];
 }
-export const nombreArchivo = (eq, x = null) => (x ? `Cotizacion ${x.folio} ${x.empresa}` : `Propuesta Comercial ${formato(eq).marca.toLowerCase().replace(/(^|[^\p{L}])\p{L}/gu, q => q.toUpperCase())}`).replace(/[^\p{L}\p{N}_ .\-]/gu, '').trim().slice(0, 90) + '.pdf';
+export const nombreArchivo = (eq, x = null) => (x && !x.general ? `Cotizacion ${x.folio} ${x.empresa}` : `Propuesta Comercial ${formato(eq).marca.toLowerCase().replace(/(^|[^\p{L}])\p{L}/gu, q => q.toUpperCase())}${x && x.empresa ? ` para ${x.empresa}` : ''}`).replace(/[^\p{L}\p{N}_ .\-]/gu, '').trim().slice(0, 90) + '.pdf';
