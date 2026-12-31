@@ -4,12 +4,13 @@ import * as b from './bodega.js';
 
 // Solo lo que se usa aqui. Al agregar una tabla, los celulares vuelven a bajar todo una vez (ver cargar).
 export const TABLAS = {
-  ventas: ['crm.xlsx', 'clientes.xlsx', 'correos_dia.xlsx', 'destinatarios.xlsx', 'log_envios.xlsx', 'rebotes_detectados.xlsx', 'depuracion_manual.xlsx', 'plantillas.json', 'datos/plantilla_activa.json', 'datos/correos.json', 'datos/respuestas_guardadas.json', 'datos/correo_perfil.json', 'tipificaciones.xlsx'],
-  rrhh: ['candidatos.xlsx', 'reclutadores.xlsx', 'organigrama.xlsx', 'vacantes.xlsx', 'capacitaciones.xlsx', 'asistencia.xlsx', 'datos/rrhh_metas.json'],
+  ventas: ['crm.xlsx', 'clientes.xlsx', 'correos_dia.xlsx', 'destinatarios.xlsx', 'log_envios.xlsx', 'rebotes_detectados.xlsx', 'depuracion_manual.xlsx', 'plantillas.json', 'cotizaciones.xlsx', 'datos/cotizacion_base.json', 'datos/plantilla_activa.json', 'datos/correos.json', 'datos/respuestas_guardadas.json', 'datos/correo_perfil.json', 'tipificaciones.xlsx'],
+  rrhh: ['candidatos.xlsx', 'reclutadores.xlsx', 'organigrama.xlsx', 'vacantes.xlsx', 'capacitaciones.xlsx', 'asistencia.xlsx', 'equipo_asignado.xlsx', 'equipo_historial.xlsx', 'datos/rrhh_metas.json'],
   facturacion: ['facturas.xlsx', 'gastos_operativos.xlsx', 'presupuestos.xlsx', 'nomina_empleados.xlsx', 'nominas.xlsx', 'nomina_recibos.xlsx', 'nomina_prestamos.xlsx', 'datos/nomina_ajustes.json'],
   almacen: ['inventario.xlsx', 'inventario_movimientos.xlsx', 'almacenes.xlsx'],
   reloj: ['reloj_gente.xlsx', 'turnos.xlsx', 'reloj_solicitudes.xlsx', 'datos/reloj_ajustes.json', 'datos/reloj_puntos.json', 'datos/reloj_autorizados.json', ...[-1, 0, 1].map(i => new Date().getFullYear() + i).filter(a => a >= 2026).map(a => `datos/checadas_${a}.json`)],
-  general: ['citas.xlsx', 'datos/novedades.json', 'datos/llaves_avisos.json', 'datos/encuestas.json', 'datos/encuestas_respuestas.json', 'datos/encuestas_quien.json'],
+  legal: ['legal_documentos.xlsx', 'legal_versiones.xlsx', 'legal_incidentes.xlsx', 'datos/legal_ajustes.json'],
+  general: ['citas.xlsx', 'documentos_equipo.xlsx', 'documentos_leidos.xlsx', 'datos/novedades.json', 'datos/llaves_avisos.json', 'datos/encuestas.json', 'datos/encuestas_respuestas.json', 'datos/encuestas_quien.json'],
 };
 const DE = Object.fromEntries(Object.entries(TABLAS).flatMap(([a, ts]) => ts.map(t => [t, a])));
 const CON_ID = new Set(['candidatos.xlsx', 'clientes.xlsx', 'facturas.xlsx', 'reclutadores.xlsx', 'gastos_operativos.xlsx', 'presupuestos.xlsx', 'citas.xlsx']);
@@ -32,6 +33,10 @@ export class Equipo {
     for (const a of this.areas) {
       this.llaves[a] = await n.llaveAES(n.d64(this.e.llaves[a]));
       this.d[a] = { base: await b.traer(this.k('base|' + a), {}), propios: await b.traer(this.k('propios|' + a), {}), mov: await b.traer(this.k('mov|' + a), { mios: [], otros: {}, n: 0, h: '' }) };
+    }
+    for (const a of this.areas) {                // quita las falsas alarmas que dejo ese detalle, solo si su cadena esta completa
+      const m = this.d[a].mov, al = m.alterados || {};
+      for (const [e, y] of Object.entries(al)) { const l = m.otros[e] || []; if (!y.v && l.some(q => Number.isInteger(q.f)) && l.every((q, i) => !i || q.n === l[i - 1].n + 1 && n.huellaBien(l[i - 1].h, q))) { delete al[e]; await b.guardar(this.k('mov|' + a), m); } }
     }
     this.i = await b.traer(this.k('indice'), { ramas: {}, mia: {}, rel: 1, sucio: false, vistos: [], ultima: 0 });
     const usa = this.areas.flatMap(a => TABLAS[a]).join();       // si esta version usa mas tablas, hay que traerlas de lo ya subido
@@ -143,13 +148,13 @@ export class Equipo {
     const vistos = new Map(tengo.map(m => [m.n, m.h])), ultimo = tengo.length ? tengo.at(-1).n : 0;
     let limpia = true, previa = null;
     for (const m of lista) {
-      if (previa && (m.n !== previa.n + 1 || m.h !== n.huellaMov(previa.h, m))) limpia = false;
+      if (previa && (m.n !== previa.n + 1 || !n.huellaBien(previa.h, m))) limpia = false;
       if (vistos.has(m.n) && vistos.get(m.n) !== m.h) limpia = false;
       previa = m;
     }
     if (tengo.length && (!lista.length || lista.at(-1).n < ultimo || lista[0].n > ultimo + 1)) limpia = false;
     d.otros[equipo] = [...tengo, ...lista.filter(m => m.n > ultimo)].slice(-MAXIMO);
-    if (!limpia && !(d.alterados ||= {})[equipo]) d.alterados[equipo] = { f: Date.now() / 1000, u: (d.otros[equipo].at(-1) || { u: '?' }).u };
+    if (!limpia && !(d.alterados ||= {})[equipo]) d.alterados[equipo] = { v: 2, f: Date.now() / 1000, u: (d.otros[equipo].at(-1) || { u: '?' }).u };
   }
   async recibirArchivo(ruta, crudo) {          // MailSenderPro-xxxxxxxx/area/equipo.mss | .mov
     const [c, area, nombre] = ruta.split('/');

@@ -116,6 +116,7 @@ export function tipificar(eq, c, resultado) {
   if (antes !== resultado) { const s = (c.mensajes.findLast(m => m.d === 's' && m.s) || {}).s || '', [ti, i] = s.split(':'), mia = eq.json('datos/respuestas_guardadas.json')[s], x = new Date(); r.push({ tabla: 'tipificaciones.xlsx', f: { Clave: n.id(12), Fecha: h, Hora: `${p2(x.getHours())}:${p2(x.getMinutes())}`, Correo: c.correo, Empresa: y.empresa, Antes: antes, Resultado: resultado, Pedia: c.tipo ? info(c.tipo).n : '', Respuesta: (mia || {}).n || ((RESPUESTAS[ti] || [])[+i] || [''])[0], Horas: horas, Origen: 'Celular' } }); }
   return eq.aplicar(r);
 }
+const PIDE_ALGO = /\b(sueldo|salario|(vacantes?|puestos?|perfil(es)?) (de|para)|\d+ (personas|vacantes|ayudantes|operadores|operarios|tecnicos|choferes|auxiliares|guardias|vendedores))\b/;
 export function sugerencias(eq, c) {
   const x = contexto(eq, c.correo, c.nombre), mias = eq.json('datos/respuestas_guardadas.json'), r = [], us = k => (mias['@' + k] || {}).u || 0;
   const tipos = c.recordar && c.ultimo.d === 's' ? ['recordar'] : [RESPUESTAS[c.tipo] ? c.tipo : 'otro', ...c.otros.filter(y => RESPUESTAS[y])];
@@ -126,6 +127,8 @@ export function sugerencias(eq, c) {
       if (nom === 'Confirmar su horario') p = -99;                  // el dia que propuso lo reconoce la computadora
       if (nom === 'Avance de su vacante') x.vacantes.length ? (p += 25, q = 'Tiene una vacante abierta contigo') : p = -99;
       if (nom === 'Mandar estado de cuenta') x.facturas.length ? (p += 15, q = 'Tiene facturas pendientes') : p = -99;
+      const ult = c.mensajes.filter(m => m.d === 'e').pop();
+      if (['Mandar cotización general', 'Mandar propuesta'].includes(nom) && ult) { const es = !!x.vacantes.length || PIDE_ALGO.test(plano(ult.x)); if (es === (nom === 'Mandar propuesta')) { p += es ? 15 : 30; q = es ? 'Pide algo específico' : 'Lleva tu PDF de tarifas'; } }
       if (nom === 'Último intento' && c.mensajes.filter(m => m.d === 's').length >= 2) p += 10;
       if (p > -50) r.push({ k, n: nom, x: rellenar(eq, y, x), p, porque: q || (us(k) >= 3 ? 'La que más usas' : '') });
     });

@@ -4,7 +4,7 @@ import { ed25519, scryptAsync, sha1, sha256, hmac, zlibSync, unzlibSync } from '
 export const CLAVE_PUBLICA = '3d27e7f87c15102e6db1b6b337f62d08b5bf53d3a978da7f24636b6bd311ce73';
 export const API = 'https://api.github.com';
 export const CONTACTO = 'contacto@jobhunting.com.mx';
-export const AREAS = ['ventas', 'rrhh', 'facturacion', 'almacen', 'reloj'];
+export const AREAS = ['ventas', 'rrhh', 'facturacion', 'almacen', 'reloj', 'legal'];
 export const NOMBRES = { ventas: 'Ventas', rrhh: 'Recursos Humanos', facturacion: 'Finanzas', almacen: 'Almacén', reloj: 'Reloj checador', general: 'General' };
 export const ROLES = { administrador: 'Administrador', lider: 'Líder de área', colaborador: 'Colaborador', consulta: 'Solo consulta' };
 
@@ -141,5 +141,7 @@ export function unir(a, c) {
 
 // ---- bitacora
 export const huellaMov = (antes, m) => { const { h, ...x } = m; return sha256hex(bytes(antes + jsonPy(x))).slice(0, 24); };
+// Hasta la version .21 la computadora escribia 5.0 cuando el segundo era exacto, y aqui se lee 5: se aceptan las dos formas
+export const huellaBien = (antes, m) => { if (m.h === huellaMov(antes, m)) return true; if (!Number.isInteger(m.f)) return false; const { h, ...x } = m, t = jsonPy(x).replace(`"f": ${m.f},`, `"f": ${m.f}.0,`); return h === sha256hex(bytes(antes + t)).slice(0, 24); };
 const CLAVES = ['Nombre', 'Folio', 'Codigo', 'Correo', 'Concepto', 'Descripcion', 'Cliente', 'Empresa', 'Puesto', 'Curso', 'Monto', 'Fecha', 'k', 'Clave'];
 export const quienEs = f => CLAVES.filter(c => f[c] !== null && f[c] !== undefined && f[c] !== '' && typeof f[c] !== 'object').slice(0, 3).map(c => String(f[c])).join('  ·  ').slice(0, 160) || 'Registro sin nombre';
