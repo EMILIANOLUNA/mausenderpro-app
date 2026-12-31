@@ -70,11 +70,11 @@ export function nodos(eq) {
   return r.sort((x, y) => num(x.Orden, 9999) - num(y.Orden, 9999) || nor(x.Nombre).localeCompare(nor(y.Nombre)));
 }
 export function debajo(clave, ns) { const r = new Set(), cola = [clave]; while (cola.length) { const c = cola.pop(); for (const x of ns) if (x.Jefe === c && !r.has(x.Clave)) { r.add(x.Clave); cola.push(x.Clave); } } return r; }
-export function metas(eq) { return { rotacion: 3, cobertura: 20, cumplimiento: 90, efectividad: 30, garantia: 85, capacitacion: 80, temprana: 20, ...Object.fromEntries(Object.entries(eq.json('datos/rrhh_metas.json')).map(([k, v]) => [k, num(v)])) }; }
+export function metas(eq) { return { rotacion: 3, cobertura: 20, cumplimiento: 90, efectividad: 30, garantia: 85, capacitacion: 80, temprana: 20, ausentismo: 3, dias_semana: 6, ...Object.fromEntries(Object.entries(eq.json('datos/rrhh_metas.json')).map(([k, v]) => [k, num(v)])) }; }
 export function semaforo(que, v, m) {
   if (v === null || v === undefined) return '';
   const meta = m[que];
-  return ['rotacion', 'cobertura', 'temprana'].includes(que) ? (v <= meta ? 'verde' : v <= meta * 1.25 ? 'naranja' : 'rojo') : v >= meta ? 'verde' : v >= meta * .8 ? 'naranja' : 'rojo';
+  return ['rotacion', 'cobertura', 'temprana', 'ausentismo'].includes(que) ? (v <= meta ? 'verde' : v <= meta * 1.25 ? 'naranja' : 'rojo') : v >= meta ? 'verde' : v >= meta * .8 ? 'naranja' : 'rojo';
 }
 export function rotacion(eq, a, z) {
   const g = eq.filas('organigrama.xlsx').filter(x => txt(x.Tipo) !== 'Vacante').map(x => ({ i: deFecha(x.Ingreso), b: deFecha(x.Baja) }));

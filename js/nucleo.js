@@ -4,8 +4,8 @@ import { ed25519, scryptAsync, sha1, sha256, hmac, zlibSync, unzlibSync } from '
 export const CLAVE_PUBLICA = '3d27e7f87c15102e6db1b6b337f62d08b5bf53d3a978da7f24636b6bd311ce73';
 export const API = 'https://api.github.com';
 export const CONTACTO = 'contacto@jobhunting.com.mx';
-export const AREAS = ['ventas', 'rrhh', 'facturacion', 'almacen'];
-export const NOMBRES = { ventas: 'Ventas', rrhh: 'Recursos Humanos', facturacion: 'Finanzas', almacen: 'Almacén', general: 'General' };
+export const AREAS = ['ventas', 'rrhh', 'facturacion', 'almacen', 'reloj'];
+export const NOMBRES = { ventas: 'Ventas', rrhh: 'Recursos Humanos', facturacion: 'Finanzas', almacen: 'Almacén', reloj: 'Reloj checador', general: 'General' };
 export const ROLES = { administrador: 'Administrador', lider: 'Líder de área', colaborador: 'Colaborador', consulta: 'Solo consulta' };
 
 export class Aviso extends Error {}

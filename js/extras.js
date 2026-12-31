@@ -1,4 +1,5 @@
 // Contabilidad, reportes, estadisticas, correos del dia, plantillas, capacitacion y bajas. app.js le presta sus piezas en x.
+import * as av from './avisos.js';
 import * as n from './nucleo.js';
 import * as d from './datos.js';
 import * as rp from './reportes.js';
@@ -144,7 +145,7 @@ export function extras(x) {
       })) hecho(`Curso asignado a ${c} persona(s)`);
     },
     capmarcar: async ({ s }) => { const c = eq().fila('capacitaciones.xlsx', s); await eq().cambiar('capacitaciones.xlsx', s, { Estado: listo(c) ? 'Pendiente' : 'Completado' }); hecho(listo(c) ? 'Quedó pendiente' : 'Completado'); },
-    darbaja: async () => { const { k } = cima(), p = d.nodos(eq()).find(y => y.Clave === k); if (await formulario(`Dar de baja a ${txt(p.Nombre)}`, [['fecha', 'Último día', 'fecha', [], 1], ['tipo', 'Por qué se va', 'elige', d.TIPOS_BAJA], ['motivo', 'Detalle (opcional)', 'area'], ['vacante', 'Dejar su puesto como vacante', 'check']], { fecha: fmt(new Date()), tipo: 'Renuncia', vacante: true }, 'Dar de baja', r => eq().aplicar(d.baja(eq(), k, r)).then(() => 1), '<p class="g p">No se borra: queda en Bajas y cuenta en tus indicadores. En Contabilidad, su finiquito se hace en la computadora.</p>')) { history.back(); hecho('Baja registrada'); } },
+    darbaja: async () => { const { k } = cima(), p = d.nodos(eq()).find(y => y.Clave === k); if (await formulario(`Dar de baja a ${txt(p.Nombre)}`, [['fecha', 'Último día', 'fecha', [], 1], ['tipo', 'Por qué se va', 'elige', d.TIPOS_BAJA], ['motivo', 'Detalle (opcional)', 'area'], ['vacante', 'Dejar su puesto como vacante', 'check']], { fecha: fmt(new Date()), tipo: 'Renuncia', vacante: true }, 'Dar de baja', async r => { await eq().aplicar(d.baja(eq(), k, r)); await av.reportar(eq(), 'baja', txt(p.Nombre), r.motivo, { para: ['facturacion'], clave: av.claveBaja(txt(p.Nombre), r.fecha, 'facturacion'), fecha: r.fecha, motivo: r.tipo }).catch(() => { /* Contabilidad todavia no abre esta version */ }); return 1; }, '<p class="g p">No se borra: queda en Bajas y cuenta en tus indicadores. En Contabilidad, su finiquito se hace en la computadora.</p>')) { history.back(); hecho('Baja registrada'); } },
     reingresar: async ({ s }) => { if (await confirmar('¿Regresó a trabajar?', 'Vuelve al organigrama, hasta arriba. Acomódalo con quien corresponda.', 'Sí, regresó')) { await eq().cambiar('organigrama.xlsx', s, { Baja: '', 'Tipo de baja': '', Motivo: '' }); hecho('Ya está de regreso'); } },
   };
   return { A, pendientes, filaCal, V: { reportes: vReportes, reporte: vReporte, estadisticas: vEstadisticas, contabilidad: vContabilidad, nomina: vNomina, recibo: vRecibo, empleado: vEmpleado, correos: vCorreos, plantillas: vPlantillas, plantilla: vPlantilla, capacitacion: vCapacitacion, curso: vCurso, bajas: vBajas } };

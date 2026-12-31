@@ -5,10 +5,11 @@ import * as d from './datos.js';
 import { Equipo } from './sincronia.js';
 import { extras } from './extras.js';
 import { nuevos } from './nuevos.js';
+import { equipo } from './equipo.js';
 import * as co from './correo.js';
 import * as ia from './inteligencia.js';
 
-const VERSION = '2026.12.30.16', { txt, num, nor, deFecha, fmt, pesos, Aviso } = n;
+const VERSION = '2026.12.30.18', { txt, num, nor, deFecha, fmt, pesos, Aviso } = n;
 const $ = s => document.querySelector(s), app = $('#app'), hoja = $('#hoja');
 const h = v => txt(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const enApk = !!window.Android, iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
@@ -154,6 +155,7 @@ function vInicio() {
     ${nuevaVersion ? '<button class="avisa" data-a="actualizar"><b>Hay una versión nueva.</b><br><span class="p">Toca aquí para usarla. Tus datos no cambian.</span></button>' : ''}
     ${eq.i.falta && eq.e.github ? '<button class="avisa" data-a="sinc"><b>Hay módulos nuevos</b><br><span class="p">Toca aquí con internet para traer sus datos. Es una sola vez.</span></button>' : ''}${!eq.i.ultima && eq.e.github ? '<button class="avisa" data-a="sinc"><b>Trae tus datos</b><br><span class="p">Toca aquí con internet. La primera vez tarda un poco.</span></button>' : ''}${!eq.e.github ? '<button class="avisa" data-a="ir" data-v="nube"><b>Conecta tu cuenta</b><br><span class="p">Para que tus datos lleguen solos, o pásalos con un archivo.</span></button>' : ''}
     ${av.length ? `<button class="avisa ${av[0].nivel === 'alto' ? 'm' : ''}" data-a="ir" data-v="movs"><b>${av.length === 1 ? 'Hay 1 aviso' : `Hay ${av.length} avisos`} por revisar</b><br><span class="p">${h(`${av[0].u}: ${av[0].motivo.toLowerCase()}`)}</span></button>` : ''}
+    ${Q.pendientes() ? `<button class="avisa" data-a="ir" data-v="avisosequipo"><b>${Q.pendientes() === 1 ? 'Tu equipo te avisó algo' : `Tu equipo te mandó ${Q.pendientes()} avisos`}</b><br><span class="p">${h(Q.primero())}</span></button>` : ''}
     ${!guia.oculta && eq.i.ultima ? '<div class="t"><b>¿Es tu primera vez aquí?</b><div class="s">La guía te lleva paso a paso. Es opcional.</div><div class="fila"><button class="b a" data-a="ir" data-v="guia">Abrir la guía</button><button class="b" data-a="guiaoculta">No, gracias</button></div></div>' : ''}
     <div class="kp">${k.join('')}</div>${eq.tiene('ventas') && N.listos() ? (p => p.length ? '<h2>Qué atender hoy</h2>' + p.map(y => `<button class="t" data-a="iair" data-v="${h(y.ir[0])}" data-k="${h(y.ir[1])}"><b class="${y.urg === 5 ? 'rojo' : 'naranja'}">${h(y.que)}</b><div class="s">${h(y.porque)}</div></button>`).join('') + '<button class="b" data-a="ir" data-v="inteligencia">Ver todo</button>' : '')(ia.prioridades(eq).filter(y => y.urg >= 4 && y.area !== 'Agenda').slice(0, 3)) : ''}${imp.length ? '<h2>Impuestos que vienen</h2>' + imp.map(filaImp).join('') : ''}${cal && cal.length ? '<h2>Pagos e impuestos</h2>' + cal.slice(0, 6).map(E.filaCal).join('') : ''}${citas.length ? '<h2>Tus citas de hoy</h2>' + citas.map(c => tarjeta('citas', c)).join('') : ''}` };
 }
@@ -201,7 +203,7 @@ function vPersona({ k }) {
 
 // ---------------------------------------------------------------- movimientos
 const QUE = { alta: ['Agregó', 'verde'], cambio: ['Cambió', 'azul'], borrado: ['Borró', 'rojo'], recuperado: ['Recuperó', 'verde'], alterado: ['Alerta', 'rojo'] };
-const TABLA = { 'crm.xlsx': 'Seguimiento', 'clientes.xlsx': 'Clientes', 'candidatos.xlsx': 'Candidatos', 'facturas.xlsx': 'Facturas', 'gastos_operativos.xlsx': 'Gastos', 'presupuestos.xlsx': 'Presupuestos', 'inventario.xlsx': 'Productos', 'almacenes.xlsx': 'Almacenes', 'citas.xlsx': 'Agenda', 'organigrama.xlsx': 'Organigrama', 'vacantes.xlsx': 'Vacantes', 'capacitaciones.xlsx': 'Capacitación', 'reclutadores.xlsx': 'Reclutadores', 'nomina_empleados.xlsx': 'Empleados de nómina', 'nominas.xlsx': 'Nóminas', 'nomina_recibos.xlsx': 'Recibos de nómina', 'nomina_prestamos.xlsx': 'Préstamos', 'correos_dia.xlsx': 'Correos del día', 'plantillas.json': 'Plantillas', 'datos/nomina_ajustes.json': 'Impuestos y datos de la empresa' };
+const TABLA = { 'crm.xlsx': 'Seguimiento', 'clientes.xlsx': 'Clientes', 'candidatos.xlsx': 'Candidatos', 'facturas.xlsx': 'Facturas', 'gastos_operativos.xlsx': 'Gastos', 'presupuestos.xlsx': 'Presupuestos', 'inventario.xlsx': 'Productos', 'almacenes.xlsx': 'Almacenes', 'citas.xlsx': 'Agenda', 'organigrama.xlsx': 'Organigrama', 'vacantes.xlsx': 'Vacantes', 'capacitaciones.xlsx': 'Capacitación', 'asistencia.xlsx': 'Ausencias', 'reclutadores.xlsx': 'Reclutadores', 'nomina_empleados.xlsx': 'Empleados de nómina', 'nominas.xlsx': 'Nóminas', 'nomina_recibos.xlsx': 'Recibos de nómina', 'nomina_prestamos.xlsx': 'Préstamos', 'correos_dia.xlsx': 'Correos del día', 'plantillas.json': 'Plantillas', 'datos/nomina_ajustes.json': 'Impuestos y datos de la empresa' };
 function vMovs() {
   const av = eq.avisos(), x = filtros.movs ||= { f: av.length ? 'Avisos' : 'Todos', n: 40 }, vig = ['administrador', 'lider'].includes(n.rolDe(eq.lic)), l = x.f === 'Avisos' ? av : eq.movimientos();
   return { t: 'Movimientos', atras: 1, c: `${vig ? `<div class="pe">${[['Avisos', `Avisos${av.length ? ` (${av.length})` : ''}`], ['Todos', 'Todos']].map(([v, t]) => `<button class="${v === x.f ? 'si' : ''}" data-a="filtro" data-k="movs" data-v="${v}">${t}</button>`).join('')}</div>` : '<p class="g p">Aquí ves lo que has hecho tú.</p>'}${x.f === 'Avisos' && av.length ? '<button class="b" data-a="revisado" style="margin:0 0 12px">Ya los revisé todos</button>' : ''}
@@ -221,12 +223,15 @@ function pasosGuia() {
     { k: 'rehoy', t: 'Empieza el día en Reclutar hoy', x: 'Ya viene en orden. Toca WhatsApp y se abre el chat con el mensaje escrito; o toca Citar y queda en tu Agenda.', e: 'Confirma su entrevista. Es mañana a las 10:00.', v: 'reclutarhoy' },
     { k: 'vac', t: 'Revisa qué vacante urge', x: 'En Por vacante ves cuántos candidatos faltan. Ver sugeridos busca a quien ya conoces.', e: 'Cumplió su garantía y ya buscó ese puesto.', v: 'porvacante' },
     { k: 'org', t: 'Revisa tu organigrama', x: 'Toca a una persona para ver sus datos. El botón − esconde a su equipo.', e: 'Para acomodarlo arrastrando, usa la computadora.', v: 'organigrama' },
+    { k: 'lista', t: 'Pasa lista', x: 'En Más, Ausencias, toca Pasar lista de hoy. Todos salen como que vinieron: toca solo a quien faltó o llegó tarde y guarda.', e: 'Raúl, llegó 15 minutos tarde.', v: 'ausencias', ok: () => mio('asistencia.xlsx', 'rrhh').length > 0 },
     { k: 'ind', t: 'Lee tus indicadores', x: 'Empieza por lo rojo y toca cada uno: ahí está para qué sirve, un ejemplo y qué pasa si cambias la meta.', e: 'Si dice Sin datos, falta capturar en la computadora.', v: 'indicadores' });
   if (eq.tiene('facturacion')) t.push(
     { k: 'pago', t: 'Registra un pago', x: 'En Facturas abre una por cobrar y toca Registrar pago. Si es una parte, escribe solo esa cantidad.', e: 'Te deben 10,000 y te pagan 4,000.', pes: 'facturas', ok: () => mio('facturas.xlsx', 'facturacion').some(r => num(r.f['Monto pagado']) > 0) },
     { k: 'imp', t: 'Conoce tus fechas de impuestos', x: 'En Contabilidad toca Calendario. Los montos salen de las nóminas que cierras en tu computadora.', e: 'El 17 de cada mes, ISR e IMSS.', v: 'contabilidad' });
   if (eq.tiene('ventas')) t.push({ k: 'datos', t: 'Pon tus datos', x: 'En Más, Mis datos, escribe tu nombre, empresa y teléfono. Con eso se llenan los mensajes de WhatsApp y las respuestas de correo.', e: 'Mau, Job Hunting, 81 1234 5678.', v: 'bandeja', ok: () => !!eq.json('datos/correo_perfil.json')[co.quien(eq)] },
     { k: 'buzon', t: 'Contesta un correo', x: 'Tu computadora baja los correos y aquí los ves al sincronizar. Abre uno, toca Contestar, elige una respuesta y mándala desde tu app de correo.', e: 'Pide precio: ya viene la lista de datos que necesitas para cotizar.', v: 'bandeja' }, { k: 'dia', t: 'Manda un correo del día', x: 'En Correos del día agrega uno con + y toca Escribir. Se abre tu app de correo con tu plantilla puesta.', e: 'Un contacto que conociste en una visita.', v: 'correos', ok: () => mio('correos_dia.xlsx', 'ventas').some(r => txt(r.f.Enviado) === 'Sí') });
+  if (eq.tiene('reloj')) t.push({ k: 'reloj', t: 'Pon un reloj en la entrada', x: 'En Más, Reloj checador, toca Usar este aparato como reloj. Lee el pase o la credencial con la cámara, o el número y el PIN.', e: 'Una tableta vieja, conectada a la corriente.', v: 'reloj' });
+  t.push({ k: 'avisar', t: 'Avísale a tu equipo', x: 'En Más, Avisos del equipo, avisa si alguien podría irse, pide una baja o manda un comunicado. Solo lo abre el área que lo atiende.', e: 'Diana dice que le ofrecen más en otra empresa.', v: 'avisosequipo' });
   t.push({ k: 'rep', t: 'Lee tu primer reporte', x: 'En Reportes abre Resumen para dirección y cambia el periodo arriba.', e: 'Este mes contra el anterior.', v: 'reportes' });
   if (eq.tiene('almacen')) t.push({ k: 'alm', t: 'Mueve algo de tu almacén', x: 'En Almacén toca la cámara y escanea el código, o busca el producto. Después toca Anotar entrada o salida.', e: 'Prestas una laptop a Carlos.', pes: 'almacen', ok: () => mio('inventario_movimientos.xlsx', 'almacen').length > 0 });
   t.push({ k: 'movs', t: 'Revisa los avisos', x: 'Si alguien borra o cambia algo delicado, aquí aparece quién y cuándo.', e: 'Ana borró una factura.', v: 'movs' }, { k: 'arch', t: 'Prepárate para cuando no haya internet', x: 'La app sigue funcionando y guarda todo. Al volver la señal se manda solo. También puedes pasar los datos con un archivo.', e: 'En una planta sin señal.', v: 'archivo' });
@@ -243,9 +248,10 @@ const op = (icono, t, s, a) => `<button class="t per" ${a}><span style="font-siz
 function vMas() {
   const av = eq.avisos().length, v = (i, t, s, x, k = '') => op(i, t, s, `data-a="ir" data-v="${x}" data-k="${k}"`), m = k => v(M[k].icono, M[k].nombre, '', 'lista', k), pes = (i, t, k) => op(i, t, '', `data-a="pes" data-v="${k}"`), lista = k => pestanas().some(p => p[0] === k) ? pes(M[k].icono, M[k].nombre, k) : m(k), a = x => eq.tiene(x);
   return { t: 'Más', c: (a('ventas') ? '<h2 style="margin-top:4px">Ventas</h2>' + v('💬', 'Mis correos', N.listos() && co.porContestar(eq).length ? `${co.porContestar(eq).length} por contestar` : 'Con respuestas sugeridas', 'bandeja') + v('🆕', 'Correos del día', 'Escribe uno por uno', 'correos') + v('📋', 'Plantillas', 'Los mensajes que mandas', 'plantillas') + lista('crm') + lista('clientes') : '')
-    + (a('rrhh') ? '<h2>Recursos Humanos</h2>' + v('✅', 'Reclutar hoy', 'Qué hacer con cada candidato', 'reclutarhoy') + v('🎯', 'Por vacante', 'Lo que falta y a quién invitar', 'porvacante') + lista('candidatos') + v('👥', 'Organigrama', 'Quién es quién', 'organigrama') + v('📊', 'Indicadores', 'Qué significan y qué hacer', 'indicadores') + lista('vacantes') + v('🎓', 'Capacitación', 'Cursos y quién los terminó', 'capacitacion') + v('🚪', 'Bajas', 'Quién se fue y por qué', 'bajas') : '')
+    + (a('rrhh') ? '<h2>Recursos Humanos</h2>' + v('✅', 'Reclutar hoy', 'Qué hacer con cada candidato', 'reclutarhoy') + v('🎯', 'Por vacante', 'Lo que falta y a quién invitar', 'porvacante') + lista('candidatos') + v('👥', 'Organigrama', 'Quién es quién', 'organigrama') + v('🕘', 'Ausencias', 'Pasar lista, faltas y retardos', 'ausencias') + v('📊', 'Indicadores', 'Qué significan y qué hacer', 'indicadores') + lista('vacantes') + v('🎓', 'Capacitación', 'Cursos y quién los terminó', 'capacitacion') + v('🚪', 'Bajas', 'Quién se fue y por qué', 'bajas') : '')
     + (a('facturacion') ? '<h2>Finanzas</h2>' + lista('facturas') + lista('gastos') + v('📈', 'Estado de Resultados', 'Ingresos, gastos y utilidad', 'reporte', 'finanzas') + v('🧾', 'Contabilidad', 'Nómina, préstamos e impuestos', 'contabilidad') : '')
-    + '<h2>General</h2>' + (a('almacen') ? pes('📦', 'Almacén', 'almacen') : '') + lista('citas') + v('📑', 'Reportes', 'De todas tus áreas', 'reportes') + v('🔢', 'Estadísticas', 'Los totales de tu historial', 'estadisticas') + (a('ventas') ? v('🧠', 'Inteligencia', 'Qué atender hoy y qué se espera', 'inteligencia') : '') + v('🛡', 'Movimientos', av ? `${av} por revisar` : 'Quién hizo qué', 'movs') + v('🧭', 'Guía paso a paso', 'Opcional, para empezar de cero', 'guia')
+    + (a('reloj') ? '<h2>Asistencia</h2>' + v('🕘', 'Reloj checador', Q.kiosco() ? 'Este aparato es un reloj' : 'Quién está y usar este aparato', 'reloj') : '')
+    + '<h2>General</h2>' + v('📣', 'Avisos del equipo', Q.pendientes() ? `${Q.pendientes()} por atender` : 'Riesgos, bajas y comunicados', 'avisosequipo') + (a('almacen') ? pes('📦', 'Almacén', 'almacen') : '') + lista('citas') + v('📑', 'Reportes', 'De todas tus áreas', 'reportes') + v('🔢', 'Estadísticas', 'Los totales de tu historial', 'estadisticas') + (a('ventas') ? v('🧠', 'Inteligencia', 'Qué atender hoy y qué se espera', 'inteligencia') : '') + v('🛡', 'Movimientos', av ? `${av} por revisar` : 'Quién hizo qué', 'movs') + v('🧭', 'Guía paso a paso', 'Opcional, para empezar de cero', 'guia')
     + '<h2>Este celular</h2>' + op('🪪', 'Mis datos', 'Tu nombre y teléfono para los mensajes', 'data-a="misdatos"') + (cuenta.empresas.length > 1 ? op('🏢', 'Cambiar de empresa', eq.e.nombre, 'data-a="empresa"') : '') + op('🔄', 'Sincronización', eq.e.github ? `Última vez: ${relativo(eq.i.ultima)}` : 'Sin conectar', 'data-a="ir" data-v="nube"') + op('📁', 'Pasar por archivo', 'Con tu computadora, sin internet', 'data-a="ir" data-v="archivo"') + op('🔒', 'Bloquear ahora', '', 'data-a="bloquear"') + op('🔑', 'Cambiar mi PIN', '', 'data-a="cambiarpin"') + op('🗑', 'Quitar mi cuenta de este celular', 'Tus datos siguen en tus otros equipos', 'data-a="salir"')
     + `<h2>Solo en tu computadora</h2><div class="t"><div class="s">${[a('ventas') && 'Envíos masivos, extraer correos y revisar rebotes', a('facturacion') && 'Calcular y cerrar la nómina', eq.lic.maestra && 'Crear licencias y accesos', 'Reportes en Excel y respaldos'].filter(Boolean).join('<br>')}</div></div>`
     + `<p class="g p" style="text-align:center;margin-top:18px">${h(eq.lic.nombre)} · ${h(eq.lic.maestra ? 'Cuenta maestra' : n.ROLES[n.rolDe(eq.lic)])}<br>MauSenderPro ${VERSION}</p>` };
@@ -260,7 +266,8 @@ const vArchivo = () => ({ t: 'Pasar por archivo', atras: 1, c: `<p class="g">Sir
 // ---------------------------------------------------------------- navegar y pintar
 const E = extras({ eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, nota, ir, pintar, hecho, unicos, filaImp, abrir: v => A.abrir({ v }) });
 const N = nuevos({ eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, ir, pintar, hecho, abrir: v => A.abrir({ v }) });
-const VISTAS = { ...E.V, ...N.V, ficha: vFicha, producto: vProducto, lista: x => vLista(x.k), organigrama: vOrganigrama, persona: vPersona, guia: vGuia, movs: vMovs, nube: vNube, archivo: vArchivo };
+const Q = equipo({ eq: () => eq, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, nota, ir, pintar, hecho, falla, app, camara, programar, bloquear: () => bloquear() });
+const VISTAS = { ...E.V, ...N.V, ...Q.V, ficha: vFicha, producto: vProducto, lista: x => vLista(x.k), organigrama: vOrganigrama, persona: vPersona, guia: vGuia, movs: vMovs, nube: vNube, archivo: vArchivo };
 function pestanas() {
   const r = [['inicio', '🏠', 'Inicio']];
   for (const k of ['candidatos', 'facturas']) if (tieneM(k)) r.push([k, M[k].icono, M[k].nombre]);
@@ -270,7 +277,7 @@ function pestanas() {
   return [...r, ['mas', '☰', 'Más']];
 }
 function pintar(arriba) {
-  if (!eq || !b.abierta()) return;
+  if (!eq || !b.abierta() || Q.enReloj()) return;
   const cima = pila.at(-1), v = cima ? VISTAS[cima.v](cima) : pestana === 'inicio' ? vInicio() : pestana === 'mas' ? vMas() : pestana === 'almacen' ? vAlmacen() : vLista(pestana), y = scrollY, av = eq.avisos().length;
   app.innerHTML = `<header${v.color ? ` style="border-bottom:3px solid ${h(v.color)}"` : ''}>${v.atras || cima ? '<button class="ic n" data-a="atras" aria-label="Regresar">‹</button>' : ''}<h1>${h(v.t)}</h1>${v.der || ''}${v.mas ? `<button class="ic v" data-a="${v.mas}" aria-label="Agregar">＋</button>` : ''}</header><main>${v.c}</main><nav>${pestanas().map(([k, i, t]) => `<button class="${pestana === k ? 'si' : ''}" data-a="pes" data-v="${k}"><i>${i}</i>${t}${k === 'mas' && av ? `<span class="globo">${av > 99 ? '99+' : av}</span>` : ''}</button>`).join('')}</nav>`;
   scrollTo(0, arriba ? 0 : y);
@@ -374,7 +381,7 @@ const A = {
   mandar: async () => { const x = await eq.aArchivo(); await entregar(`Del celular ${isoF(fmt(new Date()))}.mausync`, x, 'application/octet-stream'); },
   actualizar: () => { if (nuevaVersion) { nuevaVersion.postMessage('cambiar'); nota('Actualizando…'); } },
 };
-Object.assign(A, E.A, N.A);
+Object.assign(A, E.A, N.A, Q.A);
 app.addEventListener('click', async e => { const x = e.target.closest('[data-a]'); if (!x || !A[x.dataset.a] || x.disabled) return; try { await A[x.dataset.a](x.dataset); } catch (er) { falla(er); } });
 let relojBusca;
 app.addEventListener('input', e => { const k = e.target.dataset.busca; if (!k) return; clearTimeout(relojBusca); relojBusca = setTimeout(() => { Object.assign(filtros[k], { q: e.target.value, n: 40 }); const t = document.createElement('div'); t.innerHTML = (k === 'almacen' ? vAlmacen() : k === 'cont' ? E.V.contabilidad({}) : vLista(k)).c; $('#lista').replaceWith(t.querySelector('#lista')); }, 180); });
@@ -396,14 +403,18 @@ async function escanear() {
   const v = hoja.querySelector('video');
   if (!vivo || !v) { fin(); return; }
   v.srcObject = flujo; await v.play().catch(() => {});
+  camara(v, r => { usar(r); return false; }, () => vivo);
+}
+// Lee codigos del video mientras `sigue()`. Si alLeer devuelve false, se detiene
+async function camara(v, alLeer, sigue) {
   const z = await import('./escaner_libs.js'), lector = new z.MultiFormatReader(), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
   lector.setHints(new Map([[z.DecodeHintType.TRY_HARDER, true], [z.DecodeHintType.POSSIBLE_FORMATS, ['QR_CODE', 'EAN_13', 'EAN_8', 'UPC_A', 'UPC_E', 'CODE_128', 'CODE_39', 'DATA_MATRIX'].map(f => z.BarcodeFormat[f])]]));
-  const leer = () => {
-    if (!vivo) return;
+  const leer = async () => {
+    if (!sigue()) return;
     if (v.videoWidth) {
       const e = Math.min(1, 900 / v.videoWidth), w = c.width = Math.round(v.videoWidth * e), al = c.height = Math.round(v.videoHeight * e); g.drawImage(v, 0, 0, w, al);
       const px = g.getImageData(0, 0, w, al).data, gris = new Uint8ClampedArray(w * al); for (let i = 0, j = 0; i < gris.length; i++, j += 4) gris[i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
-      try { const r = lector.decodeWithState(new z.BinaryBitmap(new z.HybridBinarizer(new z.RGBLuminanceSource(gris, w, al)))).getText().trim(); if (r) { if (navigator.vibrate) navigator.vibrate(60); usar(r); return; } } catch { /* todavia no se ve */ }
+      try { const r = lector.decodeWithState(new z.BinaryBitmap(new z.HybridBinarizer(new z.RGBLuminanceSource(gris, w, al)))).getText().trim(); if (r) { if (navigator.vibrate) navigator.vibrate(60); if (await alLeer(r) === false) return; } } catch { /* todavia no se ve */ }
     }
     setTimeout(leer, 140);
   };
@@ -417,7 +428,7 @@ async function sincronizar(mano) {
   if (!eq || !b.abierta() || !eq.e.github) { if (mano && eq) ir({ v: 'nube' }); return; }
   const este = eq, primera = !eq.i.ultima, di = t => { avance = t; const e = $('#nube'); if (e) e.innerHTML = estadoNube(); };
   error = ''; di(primera ? 'Trayendo tus datos…' : 'Sincronizando…');
-  try { const cambio = await eq.sincronizar(di); avance = ''; if (este !== eq) return; if (hoja.hidden && !(document.activeElement && document.activeElement.dataset.busca) && (cambio || mano || primera || pila.length === 0)) pintar(); else di(''); if (mano) nota(cambio ? 'Listo. Hay cambios nuevos.' : 'Todo está al día.', 'bien'); }
+  try { await Q.antes(); const cambio = await eq.sincronizar(di); avance = ''; if (este !== eq) return; if (hoja.hidden && !(document.activeElement && document.activeElement.dataset.busca) && (cambio || mano || primera || pila.length === 0)) pintar(); else di(''); if (mano) nota(cambio ? 'Listo. Hay cambios nuevos.' : 'Todo está al día.', 'bien'); }
   catch (e) { error = e instanceof Aviso ? e.message : 'No se pudo sincronizar. Se intentará de nuevo.'; if (!(e instanceof Aviso)) console.error(e); di(''); if (mano) nota(error, 'mal'); }
   if (este === eq) programar(eq.i.sucio && !error ? 5000 : 60000);
 }
@@ -430,7 +441,7 @@ async function abrirEquipo() {
   eq = await new Equipo(cuenta, cuenta.empresas.find(e => e.id === cuenta.activa) || cuenta.empresas[0]).cargar();
   guia = await b.traer('guia', { listos: [], oculta: false });
   error = avance = '';
-  history.replaceState({ n: 0 }, ''); pintar(true); sincronizar(false);
+  history.replaceState({ n: 0 }, ''); await Q.entrar(); pintar(true); sincronizar(false);
 }
 const teclado = '<div class="tec">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(x => x === '' ? '<span></span>' : `<button class="${x === '⌫' ? 'n' : ''}" data-t="${x}"${x === '⌫' ? ' aria-label="Borrar"' : ''}>${x}</button>`).join('') + '</div>';
 function pedirPin(titulo, texto, alTener) {
@@ -453,11 +464,11 @@ function olvide() {
   x.onclick = async () => { if (await confirmar('¿Entrar de nuevo?', 'Por seguridad, el PIN no se puede recuperar. Se borra lo guardado en este celular y entras otra vez con tu archivo de acceso y tu contraseña. Lo que no habías sincronizado se pierde.', 'Borrar y entrar de nuevo', 1)) { await b.borrarTodo(); location.reload(); } };
   app.firstChild.append(x);
 }
-function bloquear() { b.cerrar(); eq = null; clearTimeout(relojSinc); quitarHoja(); $('#nota').hidden = true; for (const u of ligas.values()) URL.revokeObjectURL(u); ligas.clear(); filtros = {}; pila = []; pestana = 'inicio'; pantallaPin(); }
+function bloquear() { Q.cerrar(); b.cerrar(); eq = null; clearTimeout(relojSinc); quitarHoja(); $('#nota').hidden = true; for (const u of ligas.values()) URL.revokeObjectURL(u); ligas.clear(); filtros = {}; pila = []; pestana = 'inicio'; pantallaPin(); }
 let oculto = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { oculto = Date.now(); if (eq && eq.i.sucio && eq.e.github) eq.sincronizar().catch(() => {}); return; }
-  if (eq && oculto && Date.now() - oculto > 5 * 6e4) bloquear(); else if (eq) programar(300);
+  if (eq && oculto && Date.now() - oculto > 5 * 6e4 && !Q.enReloj()) bloquear(); else if (eq) programar(300);
 });
 
 function instalar() {

@@ -22,7 +22,7 @@ export function prestamos(eq) {
 }
 
 // ---- calendario
-function festivos(y) {
+export function festivos(y) {
   const lunes = (m, n) => { const d = F(y, m, 1); return mas(d, (8 - d.getDay()) % 7 + 7 * (n - 1)); };
   return new Set([F(y, 1, 1), lunes(2, 1), lunes(3, 3), F(y, 5, 1), F(y, 9, 16), lunes(11, 3), F(y, 12, 25), ...(y % 6 === 2024 % 6 ? [F(y, 10, 1)] : [])].map(Number));
 }

@@ -4,8 +4,8 @@ import { red } from './reportes.js';
 const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`, g = v => String(+v.toPrecision(6)), techo = (m, n) => Math.ceil(m / 100 * n - 1e-6), piso = x => Math.floor(x + 1e-6);
 
 // x: { r, c, k } de reportes.tablero().general, e: embudo, m: metas, nMeses
-export const valores = ({ r, c, k, e }) => ({ rotacion: r.mensual, cobertura: c.dias, cumplimiento: c.cumplimiento, efectividad: e.efectividad, garantia: e.garantiaPct, capacitacion: k.porcentaje, temprana: r.temprana });
-export function falta(q, { r, c, k, e, m, nMeses }, meta) {
+export const valores = ({ r, c, k, e, u }) => ({ rotacion: r.mensual, cobertura: c.dias, cumplimiento: c.cumplimiento, efectividad: e.efectividad, garantia: e.garantiaPct, capacitacion: k.porcentaje, temprana: r.temprana, ausentismo: u.tasa });
+export function falta(q, { r, c, k, e, u, m, nMeses }, meta) {
   meta ??= m[q]; let n, f;
   if (q === 'rotacion') {
     const prom = (r.inicio + r.fin) / 2;
@@ -22,6 +22,7 @@ export function falta(q, { r, c, k, e, m, nMeses }, meta) {
   if (q === 'cumplimiento') { f = techo(meta, c.lugares) - c.cubiertos; return !c.lugares ? 'Falta registrar vacantes.' : `Te pidieron ${c.lugares} y cubriste ${c.cubiertos}. ` + (f <= 0 ? 'Ya cumples.' : `Con ${pl(f, 'lugar más', 'lugares más')} llegas a la meta.`); }
   if (q === 'efectividad') { n = e.entrevistas; f = techo(meta, n) - e.contratados; return !n ? 'Falta marcar quién acudió a entrevista.' : `De ${pl(n, 'entrevistado', 'entrevistados')} contrataste a ${e.contratados}. ` + (f <= 0 ? 'Ya cumples.' : `Con las mismas entrevistas necesitabas ${pl(f, 'contratación más', 'contrataciones más')}.`); }
   if (q === 'garantia') { n = e.garantia + e.salieron; f = techo(meta, n) - e.garantia; return !n ? 'Todavía no termina ninguna garantía.' : `De ${pl(n, 'garantía terminada', 'garantías terminadas')}, ${e.garantia} se cumplieron. ` + (f <= 0 ? 'Ya cumples.' : `Para cumplir hacía falta conservar a ${pl(f, 'persona más', 'personas más')}.`); }
+  if (q === 'ausentismo') return u.tasa === null ? 'Falta anotar ausencias. Empieza hoy con Pasar lista.' : `Se perdieron ${g(u.perdidos)} de ${u.programados.toLocaleString('en-US')} días de trabajo. ` + (u.tasa <= meta ? 'Vas dentro de la meta.' : `Para cumplir, el máximo era ${piso(meta / 100 * u.programados).toLocaleString('en-US')}.`);
   n = k.asignados; f = techo(meta, n) - k.completados;
   return !n ? 'Falta asignar cursos.' : `Van ${k.completados} de ${n} cursos. ` + (f <= 0 ? 'Ya cumples.' : `Con ${pl(f, 'curso más', 'cursos más')} llegas a la meta.`);
 }

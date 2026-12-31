@@ -2,6 +2,7 @@
 // Cada reporte escribe en un Libro: indicadores, puntos, graficas y tablas. app.js lo pinta.
 import { txt as t, num, nor, deFecha, fmt, hoy, dias, rolDe } from './nucleo.js';
 import * as d from './datos.js';
+import * as au from './ausencias.js';
 
 // ---- redondeo igual al de Python (los empates exactos van al par)
 export function red(x, n = 0) {
@@ -140,15 +141,15 @@ function capacitacion(eq, ns, a, z, dp) {
   return { asignados: cs.length, completados: h.length, porcentaje: pct(h.length, cs.length), horasPersona: p.size ? red(horas / p.size, 1) : 0 };
 }
 export function tablero(eq, a, z) {
-  const gente = eq.filas('organigrama.xlsx').filter(x => t(x.Tipo) !== 'Vacante').map(x => ({ ...x, _i: deFecha(x.Ingreso), _b: deFecha(x.Baja) })), ns = d.nodos(eq), m = d.metas(eq), n = Math.max(1, dias(a, z) / 30.4375);
+  const gente = eq.filas('organigrama.xlsx').filter(x => t(x.Tipo) !== 'Vacante').map(x => ({ ...x, _i: deFecha(x.Ingreso), _b: deFecha(x.Baja) })), ns = d.nodos(eq), faltas = au.todas(eq), m = d.metas(eq), n = Math.max(1, dias(a, z) / 30.4375);
   const deptos = [...new Set([...gente.map(dep), ...eq.filas('vacantes.xlsx').filter(v => t(v.Estado) !== 'Cancelada').map(dep)])].sort((x, y) => (x === SIN) - (y === SIN) || menor(x.toLowerCase(), y.toLowerCase()));
-  const uno = dp => { const r = rotacion(gente, a, z, dp); r.mensual = r.rotacion === null ? null : red(r.rotacion / n, 1); return { r, c: cobertura(eq, a, z, m.cobertura, dp), k: capacitacion(eq, ns, a, z, dp) }; };
+  const uno = dp => { const r = rotacion(gente, a, z, dp); r.mensual = r.rotacion === null ? null : red(r.rotacion / n, 1); return { r, c: cobertura(eq, a, z, m.cobertura, dp), k: capacitacion(eq, ns, a, z, dp), u: au.medir(eq, a, z, dp, gente, faltas) }; };
   return { general: uno(), departamentos: deptos.map(x => [x, uno(x)]), metas: m, nMeses: n, meses: mesesDe(z, 12).map((x, i) => ({ mes: x, ...rotacion(gente, x, i === 11 && mas(mes1(x, 1), -1) > z ? z : mas(mes1(x, 1), -1)) })) };
 }
 function repPersonal(w, eq, desde, z) {
   const ing = eq.filas('organigrama.xlsx').map(x => deFecha(x.Ingreso)).filter(Boolean), a = desde || new Date(Math.min(...ing, new Date(z.getFullYear(), 0, 1))), x = tablero(eq, a, z), { r, c, k } = x.general, m = x.metas, luz = (q, v) => LUZ[d.semaforo(q, v, m)];
   w.indicadores([['Personas', String(r.fin), `Entraron ${r.altas} y se fueron ${r.bajas}`, 'azul'], ['Rotación mensual', P(r.mensual), `Meta: máximo ${g(m.rotacion)}%`, luz('rotacion', r.mensual)], ['Rotación del periodo', P(r.rotacion), 'Bajas entre el promedio de personal', ''], ['Se van antes de 90 días', P(r.temprana), `Meta: máximo ${g(m.temprana)}% de las bajas`, luz('temprana', r.temprana)],
-    ['Tiempo de cobertura', P(c.dias, ' días'), `Meta: máximo ${g(m.cobertura)} días`, luz('cobertura', c.dias)], ['Vacantes cubiertas', P(c.cumplimiento), `${c.cubiertos} de ${c.lugares} lugares`, luz('cumplimiento', c.cumplimiento)], ['Capacitación', P(k.porcentaje), `${k.completados} de ${k.asignados} cursos completados`, luz('capacitacion', k.porcentaje)], ['Horas por persona', g(k.horasPersona), 'De capacitación en el periodo', '']]);
+    ['Tiempo de cobertura', P(c.dias, ' días'), `Meta: máximo ${g(m.cobertura)} días`, luz('cobertura', c.dias)], ['Vacantes cubiertas', P(c.cumplimiento), `${c.cubiertos} de ${c.lugares} lugares`, luz('cumplimiento', c.cumplimiento)], ['Capacitación', P(k.porcentaje), `${k.completados} de ${k.asignados} cursos completados`, luz('capacitacion', k.porcentaje)], ['Ausentismo', P(x.general.u.tasa), `Meta: máximo ${g(m.ausentismo)}%`, luz('ausentismo', x.general.u.tasa)]]);
   const peor = mayor(x.departamentos.filter(y => y[1].r.bajas), y => y[1].r.rotacion || 0);
   w.puntos([peor ? `${peor[0]} es el departamento con más rotación: ${peor[1].r.bajas} bajas, ${P(peor[1].r.rotacion)} de su personal.` : 'No hubo bajas en el periodo.', r.motivos.length ? `El motivo más común para irse es: ${r.motivos[0][0].toLowerCase()} (${r.motivos[0][1]} de ${r.bajas}).` : '',
     r.tempranas ? `${r.tempranas} de las bajas fueron antes de 90 días. Revisa la selección y los primeros días de trabajo.` : '', c.atrasadas.length ? `${cuantos(c.atrasadas.length, 'vacante ya pasó', 'vacantes ya pasaron')} la meta de ${g(m.cobertura)} días. La más atrasada: ${c.atrasadas[0].Puesto}, ${c.atrasadas[0].dias} días.` : '']);
@@ -157,7 +158,22 @@ function repPersonal(w, eq, desde, z) {
   w.grafica('Por qué se van', r.motivos.map(y => y[0]), { Bajas: r.motivos.map(y => y[1]) });
   const cd = x.departamentos.filter(y => y[1].k.porcentaje !== null);
   w.grafica('Capacitación por departamento (%)', cd.map(y => y[0]), { 'Capacitación': cd.map(y => y[1].k.porcentaje) });
-  w.hoja('Indicadores', [['Departamento'], ['Personas', 'n'], ['Entraron', 'n'], ['Bajas', 'n'], ['Rotación del periodo', '%'], ['Rotación mensual', '%'], ['Días de cobertura', 'd'], ['Vacantes cubiertas', '%'], ['Capacitación', '%'], ['Horas por persona', 'd']], [['General', x.general], ...x.departamentos].map(([n, y]) => [n, y.r.fin, y.r.altas, y.r.bajas, y.r.rotacion, y.r.mensual, y.c.dias, y.c.cumplimiento, y.k.porcentaje, y.k.horasPersona]));
+  w.hoja('Indicadores', [['Departamento'], ['Personas', 'n'], ['Entraron', 'n'], ['Bajas', 'n'], ['Rotación del periodo', '%'], ['Rotación mensual', '%'], ['Días de cobertura', 'd'], ['Vacantes cubiertas', '%'], ['Capacitación', '%'], ['Horas por persona', 'd'], ['Ausentismo', '%']], [['General', x.general], ...x.departamentos].map(([n, y]) => [n, y.r.fin, y.r.altas, y.r.bajas, y.r.rotacion, y.r.mensual, y.c.dias, y.c.cumplimiento, y.k.porcentaje, y.k.horasPersona, y.u.tasa]));
+}
+function repAusentismo(w, eq, desde, z) {
+  const gente = eq.filas('organigrama.xlsx').filter(x => t(x.Tipo) !== 'Vacante').map(x => ({ ...x, _i: deFecha(x.Ingreso), _b: deFecha(x.Baja) })), fs = au.todas(eq), m = d.metas(eq), a = desde || new Date(Math.min(...fs.map(x => x._a).filter(Boolean), mes1(z)));
+  const y = au.medir(eq, a, z, undefined, gente, fs), act = gente.filter(x => !x._b), sin = (y.por_tipo.find(x => x[0] === au.FALTA) || [0, 0])[1], tope = z < hoy() ? z : hoy();
+  w.indicadores([['Ausentismo', y.tasa === null ? 'Sin datos' : g(y.tasa) + '%', `Meta: máximo ${g(m.ausentismo)}%`, LUZ[d.semaforo('ausentismo', y.tasa, m)]], ['Días perdidos', g(y.perdidos), `de ${miles(y.programados)} días de trabajo`, ''], ['Faltas sin permiso', g(sin), 'Días que nadie autorizó', sin ? 'rojo' : 'verde'], ['Retardos', String(y.retardos), `${miles(y.minutos)} minutos`, ''],
+    ['Personas con ausencias', String(y.personas), `de ${act.length} activas`, ''], ['Sin fallar', String(act.filter(x => !y.por_persona.has(t(x.Clave))).length), 'Personas activas sin ausencias', 'verde']]);
+  const por = [...new Set(gente.map(dep))].sort((p, q) => menor(p.toLowerCase(), q.toLowerCase())).map(k => [k, au.medir(eq, a, z, k, gente, fs)]).filter(x => x[1].programados), peor = mayor(por.filter(x => x[1].tasa), x => x[1].tasa), i = y.por_dia.indexOf(Math.max(...y.por_dia)), at = au.atencion(eq, tope), s = Math.trunc(m.dias_semana);
+  w.puntos([peor ? `${peor[0]} es el departamento con más ausentismo: ${g(peor[1].tasa)}%.` : 'No hay ausencias en el periodo.', y.perdidos ? `El día que más se falta es ${au.DIAS[i].toLowerCase()}, con ${g(y.por_dia[i])} días perdidos.` : '', y.perdidos ? `La causa principal es: ${y.por_tipo[0][0].toLowerCase()}, ${g(y.por_tipo[0][1])} días.` : '',
+    at.length ? `Conviene platicar con ${cuantos(at.length, 'persona', 'personas')}: ${at.slice(0, 4).map(x => x.nombre).join(', ')}.` : '', y.desde && y.desde > a ? `Se mide desde el ${fmt(y.desde)}, el mes del primer registro.` : '']);
+  w.grafica('Ausentismo de los últimos 12 meses (%)', mesesDe(tope, 12).map(nm), { Ausentismo: mesesDe(tope, 12).map(x => { const f = mas(mes1(x, 1), -1); return au.medir(eq, x, f > tope ? tope : f, undefined, gente, fs).tasa || 0; }) }, true);
+  w.grafica('Por qué faltan', y.por_tipo.map(x => x[0]), { 'Días': y.por_tipo.map(x => x[1]) });
+  w.grafica('Qué día se falta más', au.DIAS.slice(0, s), { 'Días': y.por_dia.slice(0, s) });
+  const nom = new Map(gente.map(x => [t(x.Clave), x]));
+  w.hoja('Por persona', [['Nombre'], ['Puesto'], ['Departamento'], ['Días perdidos', 'd'], ['Veces sin permiso', 'n'], ['Retardos', 'n']], [...y.por_persona].map(([k, v]) => [t(nom.get(k).Nombre), t(nom.get(k).Puesto), t(nom.get(k).Departamento), v.dias, v.faltas, v.retardos]).sort((p, q) => q[3] - p[3] || menor(p[0], q[0])));
+  if (at.length) w.hoja('Con quién platicar', [['Nombre'], ['Motivo']], at.map(x => [x.nombre, x.dice]));
 }
 function repCosto(w, eq, a, z) {
   const x = finanzas(eq, a, z), cs = candidatos(eq, a, z), gas = suma(x.gastos), n = cs.length, ok = c => CONTRATO.includes(c._s) || !!c._h, con = cs.filter(ok).length, pc = por(x.gastos.filter(y => y._k), y => y._k), emp = grupos(cs, c => t(c.Empresa) || 'Sin cliente');
@@ -244,7 +260,8 @@ export const REPORTES = {
   cobranza: ['💰', 'Cobranza', 'facturacion', 'Quién te debe, cuánto y con cuánto atraso.', repCobranza],
   rentabilidad: ['👔', 'Rentabilidad y presupuestos', 'facturacion', 'Cuánto te deja cada cliente.', repRentabilidad],
   costo: ['🎯', 'Costo por contratación', 'facturacion+rrhh', 'Cuánto te cuesta cada candidato y cada contratación.', repCosto],
-  personal: ['👥', 'Indicadores de Recursos Humanos', 'rrhh', 'Rotación, cobertura y capacitación por departamento.', repPersonal],
+  personal: ['👥', 'Indicadores de Recursos Humanos', 'rrhh', 'Rotación, cobertura, capacitación y ausentismo por departamento.', repPersonal],
+  ausentismo: ['🕘', 'Ausentismo', 'rrhh', 'Faltas, permisos, incapacidades y retardos: por qué, qué día y quién.', repAusentismo],
   reclutamiento: ['👤', 'Efectividad de reclutamiento', 'rrhh', 'Del contacto a la garantía.', repReclutamiento],
   ventas: ['📤', 'Ventas y seguimiento', 'ventas', 'Correos, citas, ventas y seguimientos que urgen.', repVentas],
   almacen: ['📦', 'Almacén', 'almacen', 'Existencias, valor y lo que hay que resurtir.', repAlmacen],

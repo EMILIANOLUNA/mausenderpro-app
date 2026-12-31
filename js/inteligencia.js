@@ -1,13 +1,15 @@
 // Que atender primero, que se espera y por que. Igual que datos/inteligencia.py; prueba_celular.py compara los dos.
+import * as av from './avisos.js';
 import * as n from './nucleo.js';
 import * as d from './datos.js';
 import * as rp from './reportes.js';
 import * as re_ from './reclutar.js';
 import * as co from './correo.js';
+import * as au from './ausencias.js';
 const { txt: t, num, deFecha, dias, hoy } = n, { red, dinero, mas } = rp;
 const pl = (k, a, b) => `${k.toLocaleString('en-US')} ${k === 1 ? a : b}`, menor = (a, b) => a < b ? -1 : a > b ? 1 : 0, g = v => String(+v.toPrecision(6));
 const mediana = l => { const s = [...l].sort((a, z) => a - z), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-const FIN = new Date(2999, 0, 1), EXITO = ['Cita agendada', 'Venta cerrada'];
+const FIN = new Date(2999, 0, 1), EXITO = ['Cita agendada', 'Venta cerrada'], INTERES = new Set(['cierre', 'cita', 'precio', 'vacante', 'informes'].map(k => co.info(k).n));
 
 export function cobranza(eq) {
   const h = hoy(), x = rp.finanzas(eq, null, FIN), at = new Map();
@@ -32,14 +34,22 @@ export function clientes(eq) {
   }).sort((a, z) => z.anio - a.anio || menor(a.cliente, z.cliente));
 }
 const piso = (e, k, z = 1.28) => { const p = e / k; return red(100 * Math.max(0, (p + z * z / (2 * k) - z * Math.sqrt(p * (1 - p) / k + z * z / (4 * k * k))) / (1 + z * z / k)), 2); };
+// lo que se aprende de las tipificaciones: igual que datos/tipificaciones.py
+export function aprende(eq) {
+  const por = new Map();
+  for (const f of eq.filas('tipificaciones.xlsx')) { const k = t(f.Correo).toLowerCase(), c = por.get(k) || { p: '', r: '', h: null, fin: '' }; c.p = t(f.Pedia) || c.p; c.r = t(f.Respuesta) || c.r; if (t(f.Horas)) c.h = num(f.Horas); c.fin = t(f.Resultado); por.set(k, c); }
+  const junta = q => { const m = new Map(); for (const c of por.values()) { const k = q(c); if (!k) continue; const y = m.get(k) || [0, 0]; y[0]++; if (EXITO.includes(c.fin)) y[1]++; m.set(k, y); } return [...m].filter(([, y]) => y[0] >= 5).map(([k, [a, e]]) => ({ k, casos: a, exito: e, tasa: red(100 * e / a, 1), piso: piso(e, a) })).sort((a, z) => z.piso - a.piso || menor(a.k, z.k)); };
+  return { contactos: por.size, pedia: junta(c => c.p), respuesta: junta(c => c.r), rapidez: junta(c => c.h === null ? '' : c.h < 4 ? 'En menos de 4 horas' : c.h < 24 ? 'El mismo día' : 'Después de un día') };
+}
 export function ventas(eq) {
+  const pidio = new Map(); for (const f of eq.filas('tipificaciones.xlsx')) if (t(f.Pedia)) pidio.set(t(f.Correo).toLowerCase(), t(f.Pedia));
   const h = hoy(), crm = eq.filas('crm.xlsx'), citas = new Set(eq.filas('citas.xlsx').filter(c => t(c.Estado) !== 'Cancelada' && deFecha(c.Fecha) >= h).map(c => t(c.Correo).toLowerCase())), cal = [], q = c => t(c.Resultado), m = c => t(c.Correo).toLowerCase();
   for (const c of crm) {
     if (!['Seguimiento pendiente', 'Cita agendada'].includes(q(c)) || !m(c) || citas.has(m(c))) continue;
     const u = [deFecha(c.Fecha), deFecha(c['Ultimo seguimiento'])].filter(Boolean).sort((a, z) => z - a)[0], k = Math.trunc(num(c['Seguimientos enviados'])), ds = u ? dias(u, h) : 60, ci = q(c) === 'Cita agendada';
-    const p = (ci ? 60 : 45) + (ds >= 3 && ds <= 14 ? 25 : ds <= 30 ? 15 : ds <= 60 ? 0 : ds <= 120 ? -15 : -30) - 12 * Math.max(0, k - 2);
+    const p = (ci ? 60 : 45) + (ds >= 3 && ds <= 14 ? 25 : ds <= 30 ? 15 : ds <= 60 ? 0 : ds <= 120 ? -15 : -30) - 12 * Math.max(0, k - 2) + (INTERES.has(pidio.get(m(c))) ? 12 : 0);
     if (ds < 3 || p < 25) continue;
-    cal.push({ correo: m(c), nombre: t(c.Nombre), empresa: t(c.Empresa), puntos: Math.max(0, Math.min(100, p)), porque: (ci ? 'Tuvo cita y no hay otra en la Agenda' : 'Quedó en seguimiento') + `, hace ${pl(ds, 'día', 'días')}` + (k >= 2 ? `. Ya le insististe ${k} veces` : ''), dias: ds });
+    cal.push({ correo: m(c), nombre: t(c.Nombre), empresa: t(c.Empresa), puntos: Math.max(0, Math.min(100, p)), porque: (ci ? 'Tuvo cita y no hay otra en la Agenda' : 'Quedó en seguimiento') + `, hace ${pl(ds, 'día', 'días')}` + (k >= 2 ? `. Ya le insististe ${k} veces` : '') + (INTERES.has(pidio.get(m(c))) ? `. En su correo: ${pidio.get(m(c)).toLowerCase()}` : ''), dias: ds });
   }
   cal.sort((a, z) => z.puntos - a.puntos || a.dias - z.dias || menor(a.correo, z.correo));
   const ex = new Set(crm.filter(c => EXITO.includes(q(c))).map(m)), hs = new Map(), ps = new Map(), sube = (r, k, e) => { const y = r.get(k) || [0, 0]; y[0]++; if (e) y[1]++; r.set(k, y); };
@@ -48,7 +58,7 @@ export function ventas(eq) {
   const cu = k => crm.filter(c => q(c) === k).length;
   return { calientes: cal, horas: [...hs].filter(([, y]) => y[0] >= 30).map(([k, [a, e]]) => ({ hora: k, envios: a, exito: e, tasa: red(100 * e / a, 1), piso: piso(e, a) })).sort((a, z) => z.piso - a.piso || z.envios - a.envios || a.hora - z.hora),
     plantillas: [...ps].filter(([, y]) => y[0] >= 5).map(([k, [a, e]]) => ({ plantilla: k, usos: a, exito: e, tasa: red(100 * e / a, 1), piso: piso(e, a) })).sort((a, z) => z.piso - a.piso || menor(a.plantilla, z.plantilla)),
-    contactos: crm.length, citas: cu('Cita agendada'), ventas: cu('Venta cerrada'), seguimiento: cu('Seguimiento pendiente'), no: cu('No interesado'), envios: [...hs.values()].reduce((s, y) => s + y[0], 0) };
+    contactos: crm.length, citas: cu('Cita agendada'), ventas: cu('Venta cerrada'), seguimiento: cu('Seguimiento pendiente'), no: cu('No interesado'), envios: [...hs.values()].reduce((s, y) => s + y[0], 0), aprende: aprende(eq) };
 }
 export function reclutamiento(eq) {
   const cs = eq.filas('candidatos.xlsx'), fin = cs.filter(c => !re_.ACTIVAS.includes(t(c.Estatus))), con = c => re_.CONTRATO.includes(t(c.Estatus)) || !!deFecha(c['Fecha contratacion']), k = fin.filter(con).length, e = fin.filter(c => con(c) || ['si', 'sí'].includes(t(c['Acudio entrevista']).toLowerCase())).length, a = cs.filter(re_.viva), en = a.filter(c => t(c.Estatus) !== 'Contacto').length, mot = new Map();
@@ -60,6 +70,7 @@ export function prioridades(eq) {
   const h = hoy(), r = [], pon = (area, urg, que, porque, ir, pesos = 0) => r.push({ area, urg, que, porque, ir, dinero: red(pesos, 2) });
   const cs = eq.filas('citas.xlsx').filter(c => +(deFecha(c.Fecha) || 0) === +h && t(c.Estado) !== 'Cancelada').sort((a, z) => menor(t(a.Hora), t(z.Hora)));
   if (cs.length) pon('Agenda', 5, `Tienes ${pl(cs.length, 'cita', 'citas')} hoy`, cs.slice(0, 3).map(c => `${t(c.Hora).slice(0, 5)} ${t(c.Nombre) || t(c.Empresa)}`).join(', '), ['agenda', '']);
+  for (const a of av.lista(eq).filter(y => y.tocan.length && ['baja', 'solicitud', 'riesgo', 'conducta'].includes(y.q)).slice(0, 4)) { const i = av.TIPOS[a.q]; pon(av.NOMBRE[a.tocan[0]], i.urg, `${i.n}: ${a.persona}`, i.pide[a.tocan[0]], ['avisos', '']); }
   if (eq.tiene('ventas')) {
     const u = co.porContestar(eq).filter(c => c.urg >= 5), top = ventas(eq).calientes.filter(c => c.puntos >= 60);
     if (u.length) pon('Ventas', 5, `Contesta ${pl(u.length, 'correo importante', 'correos importantes')}`, u.slice(0, 3).map(c => `${c.nombre}: ${co.info(c.tipo).n.toLowerCase()}`).join(', '), ['correos', '']);
@@ -77,6 +88,7 @@ export function prioridades(eq) {
     const x = reclutamiento(eq);
     for (const v of x.vacantes.filter(v => v.color === 'rojo').slice(0, 3)) pon('Recursos Humanos', 4, `Vacante atrasada: ${v.puesto}` + (v.empresa ? ` para ${v.empresa}` : ''), v.dice, ['reclutamiento', 'Por vacante']);
     if (x.hoy) pon('Recursos Humanos', 3, `${pl(x.hoy, 'candidato espera', 'candidatos esperan')} tu siguiente paso`, 'Mensajes, entrevistas por confirmar y decisiones, ya en orden.', ['reclutamiento', 'Hoy']);
+    for (const v of au.atencion(eq).filter(v => v.nivel === 'rojo').slice(0, 2)) pon('Recursos Humanos', 4, `Platica con ${v.nombre}`, v.dice, ['personal', 'Ausencias']);
     const ge = eq.filas('organigrama.xlsx').filter(z => { const i = deFecha(z.Ingreso); return t(z.Tipo) !== 'Vacante' && !deFecha(z.Baja) && i && dias(i, h) >= 60 && dias(i, h) < 90; });
     if (ge.length) pon('Recursos Humanos', 2, `${pl(ge.length, 'persona está', 'personas están')} por cumplir 90 días`, ge.slice(0, 3).map(z => t(z.Nombre)).join(', ') + '. Es cuando más gente se va: platica con cada una.', ['personal', 'Organigrama']);
   }
@@ -95,6 +107,9 @@ export function hallazgos(eq) {
     const v = ventas(eq), m = v.horas[0], p = v.plantillas[0];
     if (m && m.exito) r.push([`Tu mejor hora para enviar es a las ${m.hora}:00: ${g(m.tasa)}% de esos correos terminó en cita o venta, contra ${g(red(100 * v.horas.reduce((s, x) => s + x.exito, 0) / v.horas.reduce((s, x) => s + x.envios, 0), 1))}% en general.`, 'bien']);
     if (v.plantillas.length > 1 && p.exito) r.push([`La plantilla ${p.plantilla} es la que mejor te funciona: ${p.exito} de ${p.usos} llegaron a cita o venta.`, 'bien']);
+    const q = v.aprende, b = q.respuesta[0], a1 = q.rapidez.find(x => x.k === 'En menos de 4 horas'), z1 = q.rapidez.find(x => x.k === 'Después de un día');
+    if (b && b.exito) r.push([`Contestar con ${b.k} es lo que mejor te funciona: ${b.exito} de ${b.casos} llegaron a cita o venta.`, 'bien']);
+    if (a1 && z1 && a1.tasa > z1.tasa) r.push([`Contestar en menos de 4 horas te da ${g(a1.tasa)}% de citas o ventas. Después de un día baja a ${g(z1.tasa)}%.`, 'bien']);
   }
   if (eq.tiene('rrhh')) {
     const x = reclutamiento(eq);
@@ -107,6 +122,8 @@ export function hallazgos(eq) {
     if (q.temprana !== null && q.con >= 5 && q.temprana > y.metas.temprana) r.push([`${g(q.temprana)}% de tus bajas ocurrió antes de 90 días. Revisa la selección y la primera semana.`, 'mal']);
     const p = y.departamentos.filter(z => z[1].r.bajas >= 2).sort((a, z) => z[1].r.bajas - a[1].r.bajas || menor(z[0], a[0]))[0];
     if (p && p[1].r.bajas >= q.bajas / 2) r.push([`${p[0]} concentra ${p[1].r.bajas} de las ${q.bajas} bajas del año. Empieza por ahí.`, 'mal']);
+    const f = au.medir(eq, mas(h, -89), h);
+    if (f.tasa !== null && f.perdidos >= 5) r.push([`Tu ausentismo de los últimos 90 días es ${g(f.tasa)}% y tu meta es ${g(y.metas.ausentismo)}%. El día que más se falta es ${au.DIAS[f.por_dia.indexOf(Math.max(...f.por_dia))].toLowerCase()}.`, f.tasa <= y.metas.ausentismo ? 'bien' : 'mal']);
   }
   return r;
 }

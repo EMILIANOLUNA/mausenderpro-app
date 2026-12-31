@@ -45,7 +45,7 @@ async function guardar(eq, cambios) {
 const asunto = a => plano(a).replace(/^(\s*(re|rv|fw|fwd|respuesta|reenviado) ?: *)+/, '').trim();
 export function conversaciones(eq, ahora = new Date()) {
   const g = new Map(), h = `${ahora.getFullYear()}-${p2(ahora.getMonth() + 1)}-${p2(ahora.getDate())}`;
-  for (const [k, { m }] of abiertos.get(eq) || []) { const c = m.c + '\0' + asunto(m.a); if (!g.has(c)) g.set(c, []); g.get(c).push({ ...m, k }); }
+  for (const [k, { m }] of abiertos.get(eq) || []) { const c = k.split('-')[0] + '\0' + m.c + '\0' + asunto(m.a); if (!g.has(c)) g.set(c, []); g.get(c).push({ ...m, k }); }
   return [...g.values()].map(l => {
     l.sort((a, z) => a.f < z.f ? -1 : a.f > z.f ? 1 : 0);
     const u = l.at(-1), en = l.filter(m => m.d === 'e'), e = en.at(-1), d = Math.floor((ahora - new Date(u.f)) / 864e5), p = u.p || '';
@@ -103,8 +103,18 @@ export function rellenar(eq, x, c) {
   const d = { nombre: primer(c.nombre), con_empresa: c.empresa ? ` para ${c.empresa}` : '', horarios: horarios(eq).map(([a, h]) => `${diaTexto(a)} a las ${horaTexto(h)}`).join(' o ') || '[pon un horario]', telefono: p.telefono || '[tu teléfono]', servicio: p.servicio || '[explica tu servicio]',
     facturas: c.facturas.slice(0, 10).map(f => `- Factura ${t(f.Folio) || 'sin folio'}: ${pesos2(num(f.Monto) - num(f['Monto pagado']))}, vence el ${t(f['Fecha vencimiento']) || 'sin fecha'}`).join('\n') || '[escribe las facturas pendientes]', avance: av || '[escribe el avance]', en_vacante: c.candidato && t(c.candidato.Vacante) ? ` en el puesto de ${t(c.candidato.Vacante)}` : '', cuando: '' };
   if (!d.nombre) x = x.replaceAll('Hola {nombre}:', 'Buen día:').replaceAll('Hola {nombre}', 'Buen día');
-  const firma = [p.nombre, [p.puesto, p.empresa].filter(Boolean).join(' | '), p.telefono].filter(Boolean).join('\n');
-  return x.replace(/\{(\w+)\}/g, (a, k) => d[k] ?? a).trim() + '\n\nSaludos,' + (firma ? '\n' + firma : '');
+  return x.replace(/\{(\w+)\}/g, (a, k) => d[k] ?? a).trim() + '\n\nSaludos,';
+}
+// Tu app de correo no pone la imagen de la firma: desde el celular va escrita
+export const conFirma = (eq, x) => { const p = perfil(eq), f = [p.nombre, [p.puesto, p.empresa].filter(Boolean).join(' | '), p.telefono].filter(Boolean).join('\n'); return f && x.trim().endsWith('Saludos,') ? `${x.trim()}\n${f}` : x; };
+// Como quedo ese contacto. Lo mismo que correo.tipificar en la computadora
+export const RESULTADOS = ['Cita agendada', 'Venta cerrada', 'Seguimiento pendiente', 'Sin respuesta', 'No interesado'];
+export function tipificar(eq, c, resultado) {
+  const y = contexto(eq, c.correo, c.nombre), h = n.fmt(hoy()), antes = t((y.crm || {}).Resultado), nota = `${h}: Tipificado como ${resultado} desde el celular`, r = []; let horas = '';
+  for (let i = 1; i < c.mensajes.length; i++) if (c.mensajes[i - 1].d === 'e' && c.mensajes[i].d === 's') { horas = Math.round((new Date(c.mensajes[i].f) - new Date(c.mensajes[i - 1].f)) / 36e4) / 10; break; }
+  r.push(y.crm ? { tabla: 'crm.xlsx', sid: y.crm.SID, f: { Resultado: resultado, Fecha: h, Notas: `${t(y.crm.Notas)} | ${nota}`.replace(/^ \| /, '').slice(-1500) } } : { tabla: 'crm.xlsx', f: { Correo: c.correo, Empresa: y.empresa, Nombre: y.nombre, Resultado: resultado, Fecha: h, Notas: nota, Manual: 'Sí' } });
+  if (antes !== resultado) { const s = (c.mensajes.findLast(m => m.d === 's' && m.s) || {}).s || '', [ti, i] = s.split(':'), mia = eq.json('datos/respuestas_guardadas.json')[s], x = new Date(); r.push({ tabla: 'tipificaciones.xlsx', f: { Clave: n.id(12), Fecha: h, Hora: `${p2(x.getHours())}:${p2(x.getMinutes())}`, Correo: c.correo, Empresa: y.empresa, Antes: antes, Resultado: resultado, Pedia: c.tipo ? info(c.tipo).n : '', Respuesta: (mia || {}).n || ((RESPUESTAS[ti] || [])[+i] || [''])[0], Horas: horas, Origen: 'Celular' } }); }
+  return eq.aplicar(r);
 }
 export function sugerencias(eq, c) {
   const x = contexto(eq, c.correo, c.nombre), mias = eq.json('datos/respuestas_guardadas.json'), r = [], us = k => (mias['@' + k] || {}).u || 0;
