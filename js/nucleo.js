@@ -70,6 +70,12 @@ export function codigoMaquina(ident) {
   t += LETRAS[[...t].reduce((a, x, i) => a + (i + 2) * LETRAS.indexOf(x), 0) % LETRAS.length];
   return `${t.slice(0, 4)}-${t.slice(4, 8)}-${t.slice(8)}`;
 }
+// Las areas que se crearon despues del acceso: igual que llaves() en licencia.py
+export function completar(l, llaves) {
+  const r = { ...(llaves || {}) }, b3 = ['ventas', 'rrhh', 'facturacion'];
+  if (l && (l.maestra || l.cliente) && b3.every(a => r[a])) { const raiz = junta(...b3.map(a => d64(r[a]))); for (const a of AREAS) r[a] ||= b64(hmac(sha256, raiz, bytes('area|' + a))); }
+  return r;
+}
 export function areasDe(l) { return AREAS.filter(a => l.maestra || (l.modulos || l.areas || []).includes(a)); }
 export function rolDe(l) { return l.maestra || l.cliente || l.rol === 'administrador' ? 'administrador' : l.rol || 'colaborador'; }
 export function puedeCon(l, que) {

@@ -21,6 +21,7 @@ export class Equipo {
   constructor(cuenta, empresa) {
     this.cuenta = cuenta; this.e = empresa;
     this.lic = n.verificar(cuenta.licencia);
+    empresa.llaves = n.completar(this.lic, empresa.llaves);
     this.carpeta = `MailSenderPro-${(empresa.grupo || '').slice(0, 8)}`;
     this.rama = 'equipo-' + cuenta.equipo + (empresa.id ? '-' + empresa.id : '');
     this.areas = [...n.areasDe(this.lic), 'general'].filter(a => (empresa.llaves || {})[a]);
