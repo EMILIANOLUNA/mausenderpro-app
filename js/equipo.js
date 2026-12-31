@@ -31,6 +31,7 @@ export function equipo(x) {
   const NUEVO = { riesgo: ['Alguien podría irse', 'Dice que busca otro trabajo, lo notas desanimado'], solicitud: ['Pedir una baja', 'Recursos Humanos decide y te contesta'], conducta: ['Falta o mala conducta', 'Para que Recursos Humanos la revise'], comunicado: ['Comunicado para todos', 'Un mensaje que ve todo el equipo'] };
 
   // ------------------------------------------------------------------ reloj
+  let audio = null; const sonido = () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* sin sonido */ } };
   let quiosco = false, vivo = null;                     // quiosco: este aparato es un reloj. vivo: la pantalla abierta
   function vReloj() {
     const e = eq(), g = rl.gente(e), l = g.length ? rl.deHoy(e) : [], c = s => l.filter(y => y.estado === s).length, orden = ['No ha llegado', 'Trabajando', 'Ya salió', 'Por llegar', 'Descansa'], solo = !e.tiene('rrhh') && n.rolDe(e.lic) === 'colaborador';
@@ -44,15 +45,16 @@ export function equipo(x) {
   async function abrirReloj() {
     const e = eq(), r = await rl.abrir(e), v = vivo = { modo: 'checar', x: null, num: '', pin: '', flujo: null, ocupado: false, vuelve: 0, cons: 0 };
     if (!e.json(rl.PUN)[r.id]) await rl.consolidar(e, 'Tableta').catch(console.error);
-    app.innerHTML = `<div class="rl"><div class="rl1"><div class="g" id="rle">${h(rl.ajustes(e).empresa || e.e.nombre || '')}</div><div id="rlh"></div><div class="g" id="rld"></div><div class="rlv"><video playsinline muted autoplay></video><span class="p">Tu pase o credencial aquí</span></div></div><div class="rl2"><div id="rlt"></div><div class="fila"><button class="b" data-r="mios">Mis registros</button><button class="b" data-r="activar">Activar pase</button><button class="b" data-r="salir">Salir</button></div></div></div>`;
+    app.innerHTML = `<div class="rl"><div class="rl1"><div class="g" id="rle">${h(rl.ajustes(e).empresa || e.e.nombre || '')}</div><div id="rlh"></div><div class="g" id="rld"></div><div class="rlv"><video playsinline muted autoplay></video><span class="p" id="rlc">Tu pase o credencial aquí</span></div></div><div class="rl2"><div id="rlt"></div><div class="fila"><button class="b" data-r="mios">Mis registros</button><button class="b" data-r="activar">Activar pase</button><button class="b" data-r="salir">Salir</button></div></div></div>`;
     const q = s => app.querySelector(s), tic = () => { if (vivo !== v) return; const a = new Date(); q('#rlh').textContent = hm(a); q('#rld').textContent = `${DIAS[a.getDay()]} ${a.getDate()} de ${MESES[a.getMonth()]} · ${p2(a.getSeconds())} s`; setTimeout(tic, 1000 - a % 1000); };
     const luego = s => { clearTimeout(v.vuelve); v.vuelve = setTimeout(() => vivo === v && inicio(), s * 1000); };
     const pedir = (t, s = '') => { q('#rlt').innerHTML = `<h1>${h(t)}</h1><div class="rln">${s === 'pin' ? '●'.repeat(v.pin.length) || '&nbsp;' : h(v.num) || '&nbsp;'}</div><p id="rlm" class="rojo"></p>${TEC}`; };
-    const texto = () => v.x || v.fase === 'pin' ? pedir(v.x ? `Hola, ${txt(v.x.Nombre).split(' ')[0]}. Escribe tu PIN` : 'Escribe tu PIN', 'pin') : v.fase === 'codigo' ? (q('#rlt').innerHTML = `<h1>Muestra a la cámara el código de activación de tu teléfono</h1><p id="rlm" class="rojo"></p><button class="b" data-r="inicio">Cancelar</button>`) : pedir({ checar: 'Escribe tu número', mios: 'Mis registros: escribe tu número', activar: 'Activar pase: escribe tu número' }[v.modo]);
-    const inicio = (modo = 'checar') => { clearTimeout(v.vuelve); Object.assign(v, { modo, x: null, num: '', pin: '', fase: 'numero', quien: null, medio: 'N' }); texto(); if (modo !== 'checar') luego(30); guarda(); };
-    const mal = er => { if (!(er instanceof Aviso)) console.error(er); const m = q('#rlm'); if (m) m.textContent = er instanceof Aviso ? er.message : 'Algo salió mal. Intenta otra vez.'; };
+    const texto = () => v.x || v.fase === 'pin' ? pedir(v.x ? `Hola, ${txt(v.x.Nombre).split(' ')[0]}. Escribe tu PIN` : 'Escribe tu PIN', 'pin') : v.fase === 'codigo' ? (q('#rlt').innerHTML = `<h1>Muestra a la cámara el código de activación de tu teléfono</h1><p class="g">A unos 25 cm, de frente y sin reflejos. Si la pantalla brilla mucho, bájale el brillo.</p><p id="rlm" class="rojo"></p><button class="b" data-r="inicio">Cancelar</button>`) : pedir({ checar: 'Escribe tu número', mios: 'Mis registros: escribe tu número', activar: 'Activar pase: escribe tu número' }[v.modo]);
+    const suena = bien => { try { const a = audio; if (!a) return; a.resume(); for (const [i, f] of (bien ? [880, 1320] : [240]).entries()) { const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * .13; o.frequency.value = f; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + (bien ? .16 : .4)); o.connect(g).connect(a.destination); o.start(t); o.stop(t + .5); } } catch { /* sin sonido */ } };
+    const inicio = (modo = 'checar') => { clearTimeout(v.vuelve); Object.assign(v, { modo, x: null, num: '', pin: '', fase: 'numero', quien: null, medio: 'N' }); q('.rl').classList.remove('ver'); texto(); if (modo !== 'checar') luego(30); guarda(); };
+    const mal = er => { if (!(er instanceof Aviso)) console.error(er); suena(false); const m = q('#rlm'); if (m) m.textContent = er instanceof Aviso ? er.message : 'Algo salió mal. Intenta otra vez.'; };
     const guarda = () => { clearTimeout(v.cons); v.cons = setTimeout(async () => { if (vivo === v && v.modo === 'checar' && !v.num) { try { if (await rl.consolidar(e)) x.programar(500); } catch (er) { console.error(er); } } }, 20000); };
-    const grande = (t, s, p, c) => { q('#rlt').innerHTML = `<div class="rlg ${c}"><big>${h(t)}</big><h1>${h(s)}</h1><p class="g">${h(p)}</p></div>`; luego(4); };
+    const grande = (t, s, p, c) => { suena(true); q('.rl').classList.remove('ver'); q('#rlt').innerHTML = `<div class="rlg ${c}"><big>${h(t)}</big><h1>${h(s)}</h1><p class="g">${h(p)}</p></div>`; luego(4); };
     const checa = async (y, medio) => { const c = await rl.checar(e, y, medio); grande(`${c.que} ${hm(c.hora)}`, txt(y.Nombre), c.tarde ? `Llegaste ${c.tarde} minutos después de tu hora.` : c.que === 'Entrada' ? 'Buen turno.' : 'Registrado. Hasta luego.', c.tarde ? 'naranja' : 'verde'); v.modo = 'checar'; v.num = ''; guarda(); };
     const mios = y => {
       const z = hoy(), ds = rl.dias(e, y, new Date(z.getFullYear(), z.getMonth(), z.getDate() - 14), z), so = e.filas(rl.SOL).filter(s => txt(s.Persona) === txt(y.Clave)).slice(-3); v.quien = y;
@@ -61,7 +63,7 @@ export function equipo(x) {
     const listo = async () => {
       if (v.fase === 'numero') { if (!v.num) return; v.fase = 'pin'; texto(); luego(20); return; }
       const y = await rl.porPin(e, v.x ? v.x.Numero : v.num, v.pin);
-      if (v.modo === 'mios') return mios(y); if (v.modo === 'activar') { v.quien = y; v.x = null; v.fase = 'codigo'; texto(); luego(60); return; }
+      if (v.modo === 'mios') return mios(y); if (v.modo === 'activar') { v.quien = y; v.x = null; v.fase = 'codigo'; q('.rl').classList.add('ver'); texto(); luego(180); return; }
       await checa(y, v.x ? 'C' : 'N');
     };
     const solo = async f => { if (v.ocupado) return; v.ocupado = true; try { await f(); } catch (er) { mal(er); v.pin = ''; const c = q('.rln'); if (c && v.fase === 'pin') c.innerHTML = '&nbsp;'; } v.ocupado = false; };
@@ -72,7 +74,7 @@ export function equipo(x) {
       if (c.que === 'credencial') { v.x = c.x; v.fase = 'pin'; v.pin = ''; texto(); luego(20); return; }
       if (v.modo === 'mios') mios(c.x); else await checa(c.x, 'P');
     });
-    app.firstChild.addEventListener('click', ev => {
+    app.firstChild.addEventListener('click', ev => { sonido();
       const t = ev.target.closest('[data-t]'), r_ = ev.target.closest('[data-r]');
       if (r_) { const a = r_.dataset.r; if (a === 'salir') return cerrar(true).then(() => x.bloquear()); if (a === 'corregir') return pideCorreccion(v.quien); return inicio(a === 'inicio' ? 'checar' : a); }
       if (!t || v.ocupado) return; const k = t.dataset.t, c = v.fase === 'pin' ? 'pin' : 'num';
@@ -82,10 +84,10 @@ export function equipo(x) {
     inicio(); tic();
     try { v.luz = await navigator.wakeLock.request('screen'); } catch { /* sin permiso para dejar la pantalla prendida */ }
     try {
-      v.flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 } }, audio: false });
+      v.flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1920 } }, audio: false });
       if (vivo !== v) { v.flujo.getTracks().forEach(t => t.stop()); return; }
-      const vi = q('video'); vi.srcObject = v.flujo; await vi.play().catch(() => {}); let ult = '', cuando = 0;
-      x.camara(vi, async s => { if (s === ult && Date.now() - cuando < 5000) return; ult = s; cuando = Date.now(); await v.codigo(s); }, () => vivo === v);
+      const vi = q('video'); vi.srcObject = v.flujo; await vi.play().catch(() => {}); let ult = '', cuando = 0, visto = 0;
+      x.camara(vi, async s => { if (s === ult && Date.now() - cuando < 5000) return; ult = s; cuando = Date.now(); const c = q('.rlv'); c.classList.add('leyo'); setTimeout(() => c.classList.remove('leyo'), 700); await v.codigo(s); }, () => vivo === v, casi => { if (casi) visto = Date.now(); const c = q('#rlc'), t = Date.now() - visto < 1200 ? 'Ya lo veo. Muévelo despacio' : 'Tu pase o credencial aquí'; if (c && c.textContent !== t) c.textContent = t; });
     } catch { if (vivo === v) q('.rlv').innerHTML = '<span class="p">Sin cámara. Usa tu número y tu PIN.</span>'; }
   }
   async function cerrar(guardar) { const v = vivo; vivo = null; if (!v) return; clearTimeout(v.vuelve); clearTimeout(v.cons); if (v.flujo) v.flujo.getTracks().forEach(t => t.stop()); if (v.luz) v.luz.release().catch(() => {}); if (guardar) { try { await rl.consolidar(eq()); quiosco = false; await b.guardar(eq().k('quiosco'), false); } catch (e) { falla(e); } } }
@@ -98,7 +100,7 @@ export function equipo(x) {
       if (await formulario(NUEVO[q][0], cs, {}, 'Avisar', async r => { faltan = await av.reportar(eq(), q, r.persona, r.detalle, { titulo: r.titulo, motivo: r.motivo }); return 1; }, com ? '<p class="g p">Lo ve todo el equipo.</p>' : '<p class="g p">Va cerrado: solo lo abre el área que lo atiende.</p>')) { await av.cargar(eq()); hecho(faltan.length ? `Avisado. Falta que ${faltan.map(a => av.NOMBRE[a]).join(' y ')} abra esta versión.` : 'Avisado'); }
     },
     avestado: async ({ k, v }) => { const a = av.lista(eq()).find(y => y.clave === cima().k); let t = ''; if (v !== 'p') { const r = await formulario(v === 'a' ? 'Ya quedó' : 'No procede', [['t', 'Escribe qué se hizo. Lo lee quien avisó', 'area', [], v === 'r']], {}, 'Guardar', async y => y); if (!r) return; t = r.t; } await av.atender(eq(), a, k, v, t); await av.cargar(eq()); hecho('Guardado'); },
-    rlabrir: async () => { if (await confirmar('¿Usar este aparato como reloj?', 'La pantalla se queda fija para que tu gente cheque. Al salir te pide tu PIN.', 'Sí, abrir el reloj')) { quiosco = true; await b.guardar(eq().k('quiosco'), true); await abrirReloj(); } },
+    rlabrir: async () => { sonido(); if (await confirmar('¿Usar este aparato como reloj?', 'La pantalla se queda fija para que tu gente cheque. Al salir te pide tu PIN.', 'Sí, abrir el reloj')) { quiosco = true; await b.guardar(eq().k('quiosco'), true); await abrirReloj(); } },
   };
   return {
     A, V: { avisosequipo: vAvisos, avisoequipo: vAviso, reloj: vReloj }, enReloj: () => !!vivo, kiosco: () => quiosco, pendientes: () => listos() ? av.pendientes(eq()).length : 0, primero: () => { const a = av.pendientes(eq())[0]; return a ? titulo(a) : ''; }, cerrar: () => { cerrar(false); }, leido: s => vivo && vivo.codigo(s),

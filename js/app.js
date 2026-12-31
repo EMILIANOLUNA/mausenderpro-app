@@ -9,7 +9,7 @@ import { equipo } from './equipo.js';
 import * as co from './correo.js';
 import * as ia from './inteligencia.js';
 
-const VERSION = '2026.12.30.19', { txt, num, nor, deFecha, fmt, pesos, Aviso } = n;
+const VERSION = '2026.12.30.20', { txt, num, nor, deFecha, fmt, pesos, Aviso } = n;
 const $ = s => document.querySelector(s), app = $('#app'), hoja = $('#hoja');
 const h = v => txt(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const enApk = !!window.Android, iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
@@ -399,26 +399,27 @@ async function escanear() {
     if (p) ir({ v: 'producto', k: p.Clave }); else if (eq.puede('editar') && await confirmar('Código nuevo', `No hay ningún producto con el código ${c}.`, 'Agregar producto')) A.nuevoprod({ codigo: c }).catch(falla); 
   };
   hoja.querySelector('#mano').onclick = async () => { quitarHoja(); const r = await formulario('Buscar por código', [['c', 'Código', 'text', [], 1]], {}, 'Buscar', async x => x); if (r) usar(r.c); };
-  try { flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false }); } catch { if (vivo) nota('No se pudo abrir la cámara. Dale permiso en los ajustes de tu celular, o escribe el código.', 'mal'); return; }
+  try { flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } }, audio: false }); } catch { if (vivo) nota('No se pudo abrir la cámara. Dale permiso en los ajustes de tu celular, o escribe el código.', 'mal'); return; }
   const v = hoja.querySelector('video');
   if (!vivo || !v) { fin(); return; }
   v.srcObject = flujo; await v.play().catch(() => {});
   camara(v, r => { usar(r); return false; }, () => vivo);
 }
 // Lee codigos del video mientras `sigue()`. Si alLeer devuelve false, se detiene
-async function camara(v, alLeer, sigue) {
-  const z = await import('./escaner_libs.js'), lector = new z.MultiFormatReader(), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
-  lector.setHints(new Map([[z.DecodeHintType.TRY_HARDER, true], [z.DecodeHintType.POSSIBLE_FORMATS, ['QR_CODE', 'EAN_13', 'EAN_8', 'UPC_A', 'UPC_E', 'CODE_128', 'CODE_39', 'DATA_MATRIX'].map(f => z.BarcodeFormat[f])]]));
-  const leer = async () => {
+// alVer(casi) avisa si hay un codigo que todavia no se distingue
+async function camara(v, alLeer, sigue, alVer) {
+  const leer = await (await import('./lector.js')).lector(), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+  const vuelta = async () => {
     if (!sigue()) return;
     if (v.videoWidth) {
-      const e = Math.min(1, 900 / v.videoWidth), w = c.width = Math.round(v.videoWidth * e), al = c.height = Math.round(v.videoHeight * e); g.drawImage(v, 0, 0, w, al);
-      const px = g.getImageData(0, 0, w, al).data, gris = new Uint8ClampedArray(w * al); for (let i = 0, j = 0; i < gris.length; i++, j += 4) gris[i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
-      try { const r = lector.decodeWithState(new z.BinaryBitmap(new z.HybridBinarizer(new z.RGBLuminanceSource(gris, w, al)))).getText().trim(); if (r) { if (navigator.vibrate) navigator.vibrate(60); if (await alLeer(r) === false) return; } } catch { /* todavia no se ve */ }
+      const e = Math.min(1, 1600 / Math.max(v.videoWidth, v.videoHeight)), w = c.width = Math.round(v.videoWidth * e), al = c.height = Math.round(v.videoHeight * e); g.drawImage(v, 0, 0, w, al);
+      let r = {}; try { r = await leer(g.getImageData(0, 0, w, al)); } catch (er) { console.warn('camara', er.message); }
+      if (!sigue()) return; if (alVer) alVer(!!r.casi);
+      if (r.t) { if (navigator.vibrate) navigator.vibrate(60); if (await alLeer(r.t) === false) return; }
     }
-    setTimeout(leer, 140);
+    setTimeout(vuelta, 100);
   };
-  leer();
+  vuelta();
 }
 
 // ---------------------------------------------------------------- sincronizar solo

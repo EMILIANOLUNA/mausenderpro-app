@@ -74,6 +74,7 @@ export async function leerCodigo(eq, texto, ahora = Date.now()) {       // {que:
   usados.set(x.Clave, ms); return { que: 'pase', x };
 }
 export async function activarPase(eq, x, texto) {
+  if (/^MP/i.test(String(texto).trim())) throw new Aviso('Ese es el pase, y falta activarlo. En tu teléfono, abajo del código, toca Cambiar de teléfono, y escribe tu número.');
   const r = await leerCodigo(eq, texto); if (r.que !== 'alta' || r.x.Clave !== x.Clave) throw new Aviso('En tu teléfono escribe el mismo número y muestra el código de activación.');
   await eq.cambiar(GEN, x.SID, { Pase: r.pub });
 }
