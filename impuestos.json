@@ -1,6 +1,6 @@
 {
  "formato": 1,
- "actualizado": "29/12/2026",
+ "actualizado": "31/12/2026",
  "vigencias": {
   "2026-01-01": {
    "minimo": 315.04,
@@ -408,9 +408,7 @@
      35
     ]
    ],
-   "pendientes": [
-    "Tabla de ISR 2027: el SAT aún no la publicaba el 29/12/2026 (Anexo 8). Se usa la de 2026, que se espera igual. Confírmala."
-   ]
+   "pendientes": []
   },
   "2027-02-01": {
    "minimo": 348.12,
@@ -549,8 +547,7 @@
    ],
    "pendientes": [
     "UMA 2027: el INEGI la publica en enero y rige desde el 1 de febrero. Mientras no la escribas se usa la de 2026.",
-    "Subsidio desde febrero: 17.13 % de la UMA mensual 2027. Se usa $635.38, el monto del decreto.",
-    "Tabla de ISR 2027: confírmala con el Anexo 8 del SAT."
+    "Subsidio desde febrero: 17.13 % de la UMA mensual 2027. Se usa $635.38, el monto del decreto."
    ]
   }
  }

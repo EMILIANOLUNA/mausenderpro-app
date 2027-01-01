@@ -14,9 +14,10 @@ import { abre } from './permisos.js';
 import { chat } from './chat.js';
 import { tareas } from './tareas.js';
 import * as co from './correo.js';
+import * as em from './empresas.js';
 import * as ia from './inteligencia.js';
 
-const VERSION = '2026.12.31.34', { txt, num, nor, deFecha, fmt, pesos, Aviso } = n;
+const VERSION = '2026.12.31.35', { txt, num, nor, deFecha, fmt, pesos, Aviso } = n;
 const $ = s => document.querySelector(s), app = $('#app'), hoja = $('#hoja');
 const h = v => txt(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const enApk = !!window.Android, iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
@@ -270,6 +271,7 @@ const filaImp = x => `<div class="t"><div class="x"><b>${h(x.titulo)}</b>${etiqu
 
 // ---------------------------------------------------------------- mas
 const op = (icono, t, s, a) => `<button class="t per" ${a}><span style="font-size:24px">${icono}</span><div><b>${h(t)}</b><div class="s">${h(s)}</div></div></button>`;
+const puedeTraer = () => em.limite(eq.lic) > 1;
 function vMas() {
   const av = eq.avisos().length, v = (i, t, s, x, k = '') => !veo(x, k) ? '' : op(i, t, s, `data-a="ir" data-v="${x}" data-k="${k}"`), m = k => v(M[k].icono, M[k].nombre, '', 'lista', k), pes = (i, t, k) => op(i, t, '', `data-a="pes" data-v="${k}"`), lista = k => !tieneM(k) ? '' : pestanas().some(p => p[0] === k) ? pes(M[k].icono, M[k].nombre, k) : m(k), a = x => eq.tiene(x);
   return { t: 'Más', c: (a('ventas') ? '<h2 style="margin-top:4px">Ventas</h2>' + v('💬', 'Mis correos', N.listos() && co.porContestar(eq).length ? `${co.porContestar(eq).length} por contestar` : 'Con respuestas sugeridas', 'bandeja') + v('🆕', 'Correos del día', 'Escribe uno por uno', 'correos') + v('💵', 'Cotizaciones', O.seguir() ? `${O.seguir()} por seguir hoy` : 'La general y a la medida', 'cotizaciones') + v('📋', 'Plantillas', 'Los mensajes que mandas', 'plantillas') + lista('crm') + lista('clientes') : '')
@@ -278,14 +280,22 @@ function vMas() {
     + (a('reloj') ? '<h2>Asistencia</h2>' + v('🕘', 'Reloj checador', Q.kiosco() ? 'Este aparato es un reloj' : 'Quién está y usar este aparato', 'reloj') : '')
     + (a('legal') ? '<h2>Legal</h2>' + v('⚖️', 'Legal', O.legal() ? `${O.legal()} por atender` : 'Contratos y reglamentos', 'legal') : '')
     + '<h2>General</h2>' + v('📰', 'Intranet', D.nuevo() ? `${D.nuevo()} sin leer` : 'Comunicados y reconocimientos', 'intranet') + v('💬', 'Chat interno', C.nuevo() ? `${C.nuevo()} sin leer` : 'Con todos, tu área o una persona', 'chat') + v('☑️', 'Tareas', (k => k ? `${k} por hacer` : 'Qué hacer y cuánto llevas')(Y.pendientes().length), 'tareas') + v('📘', 'Documentos del equipo', O.leer() ? `Te falta leer ${O.leer()}` : 'Reglamentos y manuales', 'documentos') + v('📣', 'Avisos del equipo', Q.pendientes() ? `${Q.pendientes()} por atender` : 'Riesgos, bajas y conducta', 'avisosequipo') + (a('almacen') ? pes('📦', 'Almacén', 'almacen') : '') + lista('citas') + v('📑', 'Reportes', 'De todas tus áreas', 'reportes') + v('🔢', 'Estadísticas', 'Los totales de tu historial', 'estadisticas') + (a('ventas') ? v('🧠', 'Inteligencia', 'Qué atender hoy y qué se espera', 'inteligencia') : '') + v('🛡', 'Movimientos', av ? `${av} por revisar` : 'Quién hizo qué', 'movs') + v('🧭', 'Guía paso a paso', 'Opcional, para empezar de cero', 'guia')
-    + '<h2>Este celular</h2>' + op('ⓘ', '¿Qué necesito?', 'Salgo con urgencia, perdí un aparato, sin internet…', 'data-a="ir" data-v="necesito"') + op('🪪', 'Mis datos', 'Tu nombre y teléfono para los mensajes', 'data-a="misdatos"') + (cuenta.empresas.length > 1 ? op('🏢', 'Cambiar de empresa', eq.e.nombre, 'data-a="empresa"') : '') + op('⬆️', 'Actualizaciones', nuevaVersion || apkNuevo ? 'Hay una versión nueva' : `Versión ${VERSION}`, 'data-a="ir" data-v="version"') + op('🔄', 'Sincronización', eq.e.github ? `Última vez: ${relativo(eq.i.ultima)}` : 'Sin conectar', 'data-a="ir" data-v="nube"') + op('📁', 'Pasar por archivo', 'Con tu computadora, sin internet', 'data-a="ir" data-v="archivo"') + op('🔒', 'Bloquear ahora', '', 'data-a="bloquear"') + op('🔑', 'Cambiar mi PIN', '', 'data-a="cambiarpin"') + op('🗑', 'Quitar mi cuenta de este celular', 'Tus datos siguen en tus otros equipos', 'data-a="salir"')
+    + '<h2>Este celular</h2>' + op('ⓘ', '¿Qué necesito?', 'Salgo con urgencia, perdí un aparato, sin internet…', 'data-a="ir" data-v="necesito"') + op('🪪', 'Mis datos', 'Tu nombre y teléfono para los mensajes', 'data-a="misdatos"') + (cuenta.empresas.length > 1 || puedeTraer() ? op('🏢', 'Cambiar de empresa', cuenta.empresas.length > 1 ? `Estás en ${eq.e.nombre}` : 'O traer otra de tu computadora', 'data-a="empresa"') : '') + op('✅', 'Poner al día', nuevaVersion || apkNuevo ? 'Hay una versión nueva' : eq.i.sucio ? 'Tienes cambios por mandar' : 'Datos y versión, con un botón', 'data-a="ir" data-v="aldia"') + op('🔒', 'Bloquear ahora', '', 'data-a="bloquear"') + op('🔑', 'Cambiar mi PIN', '', 'data-a="cambiarpin"') + op('🗑', 'Quitar mi cuenta de este celular', 'Tus datos siguen en tus otros equipos', 'data-a="salir"')
     + `<h2>Solo en tu computadora</h2><div class="t"><div class="s">${[a('ventas') && 'Envíos masivos, extraer correos y revisar rebotes', a('facturacion') && 'Calcular y cerrar la nómina, timbrar facturas, DIOT y contabilidad electrónica', eq.lic.maestra && 'Crear licencias y accesos', 'Reportes en Excel y respaldos'].filter(Boolean).join('<br>')}</div></div>`
     + `<p class="g p" style="text-align:center;margin-top:18px">${h(eq.lic.nombre)} · ${h(eq.lic.maestra ? 'Cuenta maestra' : n.ROLES[n.rolDe(eq.lic)])}<br>MauSenderPro ${VERSION}</p>` };
 }
 function vNube() {
   const g = eq.e.github;
   return { t: 'Sincronización', atras: 1, c: g ? `<div class="t"><b class="verde">Conectado</b><div class="s">${h(g.repo)}</div><p class="s" id="nube">${estadoNube()}</p></div><button class="b v" data-a="sinc">Sincronizar ahora</button><button class="b" data-a="conectar">Cambiar el permiso</button><p class="g p" style="margin-top:16px">Se sincroniza solo mientras la app está abierta y al volver a ella. Todo viaja cifrado: ni GitHub puede leerlo.</p>`
-    : `<p>Conecta este celular con el GitHub que ya usa tu computadora. Son los mismos dos datos.</p><ol class="pasos"><li>En tu computadora: Configuración, Sincronización. Actívala por GitHub.</li><li>Aquí pega la liga de tu repositorio y el permiso.</li></ol><button class="b v" data-a="conectar">Conectar</button><p class="g p" style="margin-top:16px">Si creas tu kit después de activar GitHub, el acceso ya trae la conexión y te saltas este paso.</p>` };
+    : `<p>Conecta este celular con el GitHub que ya usa tu computadora. Son los mismos dos datos.</p><ol class="pasos"><li>En tu computadora: Configuración, Poner al día, Sincronización. Actívala por GitHub.</li><li>Aquí pega la liga de tu repositorio y el permiso.</li></ol><button class="b v" data-a="conectar">Conectar</button><p class="g p" style="margin-top:16px">Si creas tu kit después de activar GitHub, el acceso ya trae la conexión y te saltas este paso.</p>` };
+}
+const cambiarA = async i => { cuenta.activa = i; await b.guardar('cuenta', cuenta); pila = []; pestana = 'inicio'; filtros = {}; await abrirEquipo(); };
+let listo = {};                                   // que paso de «Dejar todo listo» va: '' | va | bien | mal
+function vAlDia() {
+  const hay = nuevaVersion || apkNuevo, paso = (k, t) => { const [m, c] = { va: ['◐', 'naranja'], bien: ['✓', 'verde'], mal: ['✗', 'rojo'] }[listo[k]] || ['○', 'g']; return `<p class="${c}" style="margin:8px 0">${m} &nbsp;${t}</p>`; };
+  return { t: 'Poner al día', atras: 1, c: `<div class="t"><b style="font-size:19px">Todo con un solo botón</b><div class="s" style="margin:6px 0 10px">Tócalo antes de cambiar de aparato o al terminar tu día.</div>${paso('datos', 'Mandar y traer mis datos')}${cuenta.empresas.length > 1 ? paso('otras', 'También los de mis otras empresas') : ''}${paso('version', 'Buscar la versión más nueva')}<button class="b v" data-a="todolisto"${listo.corre ? ' disabled' : ''}>${listo.corre ? 'Trabajando…' : 'Dejar todo listo'}</button></div>
+    <h2>O una sola cosa</h2>` + op('🔄', 'Solo pasar mis datos', eq.e.github ? `Última vez: ${relativo(eq.i.ultima)}` : 'Sin conectar', 'data-a="ir" data-v="nube"') + op('⬆️', 'Solo la versión nueva', hay ? 'Hay una versión nueva' : `Tienes la ${VERSION}`, 'data-a="ir" data-v="version"') + op('📁', 'Pasar por archivo', 'Con tu computadora, sin internet', 'data-a="ir" data-v="archivo"')
+    + '<p class="g p" style="margin-top:14px">La copia completa de tus datos se hace en la computadora: Configuración, Poner al día. Lo de este celular ya va en ella después de sincronizar.</p>' };
 }
 const quienSoy = () => eq.lic.maestra ? 'm' : eq.lic.cliente ? 'c' : 'e';
 function vVersion() {
@@ -297,7 +307,7 @@ function vNecesito(x) {
   if (s) return { t: s.t, atras: 1, c: `<div class="t" style="border-left:5px solid ${GRUPOS_AYUDA[s.g][1]}"><div style="font-size:34px">${s.i}</div><div class="s">${h(s.s)}</div></div><ol class="pasos">${s.cel[0].map(p => `<li>${h(p)}</li>`).join('')}</ol>${s.cel[1] ? `<button class="b v" data-a="ir" data-v="${s.cel[1]}">Llévame ahí</button>` : ''}` };
   return { t: '¿Qué necesito?', atras: 1, c: '<p class="g">Toca lo que te está pasando.</p>' + Object.entries(GRUPOS_AYUDA).map(([g, [nombre, color]]) => { const q = l.filter(y => y.g === g); return q.length ? `<h2 style="color:${color}">${h(nombre)}</h2>` + q.map(y => op(y.i, y.t, y.s, `data-a="ir" data-v="necesito" data-k="${y.k}" style="border-left:5px solid ${color}"`)).join('') : ''; }).join('') };
 }
-const vArchivo = () => ({ t: 'Pasar por archivo', atras: 1, c: `<p class="g">Sirve cuando no hay internet. El archivo va cifrado.</p><h2>De la computadora al celular</h2><ol class="pasos"><li>En la computadora: Configuración, Sincronización, <b>Crear archivo para el celular</b>.</li><li>Pásalo a tu celular por cable o AirDrop.</li><li>Toca aquí y elígelo.</li></ol><button class="b v" data-a="recibir">Recibir archivo</button><h2>Del celular a la computadora</h2><ol class="pasos"><li>Toca aquí y guárdalo.</li><li>Pásalo a la computadora.</li><li>Allá: Configuración, Sincronización, <b>Recibir archivo del celular</b>.</li></ol><button class="b a" data-a="mandar">Crear archivo con mis cambios</button>` });
+const vArchivo = () => ({ t: 'Pasar por archivo', atras: 1, c: `<p class="g">Sirve cuando no hay internet. El archivo va cifrado.</p><h2>De la computadora al celular</h2><ol class="pasos"><li>En la computadora: Configuración, Poner al día, Sincronización, <b>Crear archivo para el celular</b>.</li><li>Pásalo a tu celular por cable o AirDrop.</li><li>Toca aquí y elígelo.</li></ol><button class="b v" data-a="recibir">Recibir archivo</button><h2>Del celular a la computadora</h2><ol class="pasos"><li>Toca aquí y guárdalo.</li><li>Pásalo a la computadora.</li><li>Allá: Configuración, Poner al día, Sincronización, <b>Recibir archivo del celular</b>.</li></ol><button class="b a" data-a="mandar">Crear archivo con mis cambios</button>` });
 
 // ---------------------------------------------------------------- navegar y pintar
 const E = extras({ encListo: () => Q.encListo(), eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, nota, ir, pintar, hecho, unicos, filaImp, abrir: v => A.abrir({ v }) });
@@ -308,7 +318,7 @@ const D = desarrollo({ eq: () => eq, filtros: () => filtros, pila: () => pila, h
 const S = fiscal({ eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, nota, ir, pintar, hecho, entregar, abre: (p, s) => abre(eq.lic, p, s) });
 const C = chat({ eq: () => eq, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, hecho, pintar, programar: ms => programar(ms), app });
 const Y = tareas({ eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, hecho });
-const VISTAS = { ...E.V, ...N.V, ...Q.V, ...O.V, ...S.V, ...D.V, ...C.V, ...Y.V, ficha: vFicha, producto: vProducto, lista: x => vLista(x.k), organigrama: vOrganigrama, persona: vPersona, guia: vGuia, movs: vMovs, nube: vNube, archivo: vArchivo, version: vVersion, necesito: vNecesito };
+const VISTAS = { ...E.V, ...N.V, ...Q.V, ...O.V, ...S.V, ...D.V, ...C.V, ...Y.V, ficha: vFicha, producto: vProducto, lista: x => vLista(x.k), organigrama: vOrganigrama, persona: vPersona, guia: vGuia, movs: vMovs, nube: vNube, aldia: vAlDia, archivo: vArchivo, version: vVersion, necesito: vNecesito };
 function pestanas() {
   const r = [['inicio', '🏠', 'Inicio']];
   for (const k of ['candidatos', 'facturas']) if (tieneM(k)) r.push([k, M[k].icono, M[k].nombre]);
@@ -415,13 +425,33 @@ const A = {
   // cuenta
   sinc: () => sincronizar(true),
   conectar: async () => { const g = eq.e.github || {}; if (await formulario('Conectar con GitHub', [['repo', 'Liga de tu repositorio de datos', 'text', [], 1], ['permiso', 'Permiso', 'password', [], 1]], { repo: g.repo ? `https://github.com/${g.repo}` : '' }, 'Conectar', async r => { const x = { repo: Equipo.limpiarRepo(r.repo), permiso: r.permiso }; await eq.probar(x); eq.e.github = x; eq.etag = null; await b.guardar('cuenta', cuenta); }, '<p class="g p">El permiso es el que creaste en GitHub para tu computadora. Se guarda cifrado en este celular.</p>')) { pintar(); sincronizar(true); } },
-  empresa: async () => { const i = await elegir('¿Con cuál empresa?', cuenta.empresas.map(e => ({ t: e.nombre, v: e.id, i: '🏢' })), eq.e.id); if (i !== undefined && i !== eq.e.id) { cuenta.activa = i; await b.guardar('cuenta', cuenta); pila = []; pestana = 'inicio'; filtros = {}; await abrirEquipo(); } },
+  empresa: async () => {
+    const i = await elegir('¿Con cuál empresa?', [...cuenta.empresas.map(e => ({ t: e.nombre, v: e.id, i: '🏢' })), ...(puedeTraer() ? [{ t: 'Traer otra de mi computadora', v: '+', i: '➕' }] : [])], eq.e.id);
+    if (i === '+') return A.traerempresa(); if (typeof i === 'string' && i !== eq.e.id) await cambiarA(i);
+  },
+  traerempresa: async () => {
+    if (eq.e.id) return nota('Primero cambia a tu empresa principal. Desde ahí se traen las demás.', 'mal');
+    let nuevas = []; const ok = await formulario('Traer mis empresas', [['c', 'Código que salió en tu computadora', 'text', [], 1]], {}, 'Traer', async r => { if (eq.e.github) await eq.sincronizar(); nuevas = await em.traer(cuenta, eq, r.c); await b.guardar('cuenta', cuenta); return 1; }, '<ol class="pasos"><li>En tu computadora: Configuración, Empresas.</li><li>Toca <b>Pasar mis empresas a mi celular</b>. Sale un código.</li><li>Escríbelo aquí abajo. Vale un día.</li></ol>');
+    if (!ok) return; programar(500); if (!nuevas.length) { pintar(); return nota('Ya tenías todas tus empresas.', 'bien'); }
+    if (await confirmar('Listo', `Llegó ${nuevas.map(e => e.nombre).join(', ')}. Para cambiar: Más, Cambiar de empresa.`, `Abrir ${nuevas[0].nombre}`)) await cambiarA(nuevas[0].id); else pintar();
+  },
   bloquear: () => bloquear(),
   cambiarpin: async () => { if (await formulario('Cambiar mi PIN', [['a', 'PIN actual', 'password', [], 1], ['x', 'PIN nuevo, 6 números', 'password', [], 1], ['y', 'Repite el nuevo', 'password', [], 1]], {}, 'Cambiar', async r => { if (r.x !== r.y) throw new Aviso('Los PIN nuevos no son iguales.'); if (!b.pinValido(r.x)) throw new Aviso('Usa 6 números que no sean seguidos ni iguales.'); await b.cambiarPin(r.a, r.x); })) nota('PIN cambiado', 'bien'); },
   salir: async () => { if (await confirmar('¿Quitar tu cuenta de aquí?', eq.i.sucio ? 'Tienes cambios sin mandar que se van a perder. Mejor sincroniza primero.' : 'Se borra todo de este celular. Tus datos siguen en tus otros equipos, y puedes volver a entrar con tu archivo de acceso.', eq.i.sucio ? 'Quitar y perder esos cambios' : 'Sí, quitar', 1)) { await b.borrarTodo(); location.reload(); } },
   recibir: async () => { const a = await pedirArchivo(); if (!a) return; nota('Leyendo…'); await eq.deArchivo(await crudoDe(a)); pintar(); nota('Listo. Ya tienes los datos de tu computadora.', 'bien'); },
   mandar: async () => { const x = await eq.aArchivo(); await entregar(`Del celular ${isoF(fmt(new Date()))}.mausync`, x, 'application/octet-stream'); },
-  buscarversion: async () => { if (!navigator.onLine) throw new Aviso('Necesitas internet para buscar.'); nota('Buscando…'); if (enApk) apkNuevo = eq.e.github ? await eq.appNueva(VERSION) : null; else { const r = await navigator.serviceWorker?.getRegistration(); if (r) { await r.update(); await new Promise(s => setTimeout(s, 2500)); } } pintar(true); nota(nuevaVersion || apkNuevo ? 'Hay una versión nueva. Toca el botón verde.' : 'Estás al día.', 'bien'); },
+  todolisto: async () => {
+    if (!navigator.onLine) throw new Aviso('Necesitas internet. Sin internet usa Pasar por archivo.'); if (!eq.e.github) return ir({ v: 'nube' });
+    const e0 = eq.e.id, pon = (k, v) => { listo[k] = v; if (pila.at(-1)?.v === 'aldia') pintar(); }; listo = { corre: 1 }; pon('datos', 'va');
+    try {
+      await sincronizar(false); pon('datos', error ? 'mal' : 'bien');
+      if (cuenta.empresas.length > 1) { pon('otras', 'va'); let mal = 0; for (const e of cuenta.empresas) if (e.id !== e0 && e.github) try { await (await new Equipo(cuenta, e).cargar()).sincronizar(); } catch (x) { mal = 1; if (!(x instanceof Aviso)) console.error(x); } pon('otras', mal ? 'mal' : 'bien'); }
+      pon('version', 'va'); await buscarNueva().then(() => pon('version', 'bien'), () => pon('version', 'mal'));
+    } finally { listo.corre = 0; if (pila.at(-1)?.v === 'aldia') pintar(); }
+    if (Object.values(listo).includes('mal')) return nota(error || 'Algo no quedó. Revisa tu internet e intenta otra vez.', 'mal');
+    if (nuevaVersion || apkNuevo) { if (await confirmar('Hay una versión nueva', 'Tus datos ya están a salvo. ¿La instalamos ahora?', 'Actualizar')) await A.actualizar(); } else nota('Listo. Ya puedes seguir en otro aparato.', 'bien');
+  },
+  buscarversion: async () => { if (!navigator.onLine) throw new Aviso('Necesitas internet para buscar.'); nota('Buscando…'); await buscarNueva(); pintar(true); nota(nuevaVersion || apkNuevo ? 'Hay una versión nueva. Toca el botón verde.' : 'Estás al día.', 'bien'); },
   actualizar: async () => { if (apkNuevo) { nota('Descargando…'); const c = await eq.bajarApp(apkNuevo); if (window.Android.instalar) { window.Android.instalar(n.b64(c)); nota('Acepta Instalar cuando Android pregunte.'); } else await entregar(apkNuevo.archivo, c, 'application/vnd.android.package-archive'); return; } if (nuevaVersion) { nuevaVersion.postMessage('cambiar'); nota('Actualizando…'); } },
 };
 Object.assign(A, E.A, N.A, Q.A, O.A, S.A, D.A, C.A, Y.A);
@@ -468,6 +498,7 @@ async function camara(v, alLeer, sigue, alVer) {
 // ---------------------------------------------------------------- sincronizar solo
 let relojSinc;
 function programar(ms) { clearTimeout(relojSinc); relojSinc = setTimeout(() => sincronizar(false), ms); }
+async function buscarNueva() { if (enApk) apkNuevo = eq.e.github ? await eq.appNueva(VERSION) : null; else { const r = await navigator.serviceWorker?.getRegistration(); if (r) { await r.update(); await new Promise(s => setTimeout(s, 2500)); } } }
 async function sincronizar(mano) {
   if (!eq || !b.abierta() || !eq.e.github) { if (mano && eq) ir({ v: 'nube' }); return; }
   const este = eq, primera = !eq.i.ultima, di = t => { avance = t; const e = $('#nube'); if (e) e.innerHTML = estadoNube(); };
@@ -540,7 +571,7 @@ async function activar(cambia) {
       if (!p.grupo && !l.cliente && !l.de) throw new Aviso('Ese es el archivo original de tu cuenta maestra. Usa Mi acceso.mslic, el que está en tu kit.');
       if (!p.grupo) {
         pendiente = { licencia: p.licencia }; archivo = null; $('#co').value = ''; $('#ar').textContent = '📄 Elegir archivo para unir'; bt.disabled = false; bt.textContent = 'Unir';
-        app.querySelector('p').textContent = 'Tu licencia está bien. Falta unir este celular: en tu computadora ve a Configuración, Sincronización, Mi licencia, y toca Unir con otra computadora mía.';
+        app.querySelector('p').textContent = 'Tu licencia está bien. Falta unir este celular: en tu computadora ve a Configuración, Poner al día, Sincronización, Mi licencia, y toca Unir con otra computadora mía.';
         return;
       }
       // La llave para emitir licencias se queda en la computadora: aqui nunca se guarda
