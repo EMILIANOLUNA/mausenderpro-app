@@ -78,10 +78,9 @@ export function contexto(eq, correo, nombre = '') {
 }
 
 // ---- respuestas
-const DE_MAU = { nombre: 'Mau', puesto: 'Director de Operaciones', empresa: 'Job Hunting', servicio: 'En Job Hunting ayudamos a empresas a encontrar talento para puestos operativos, técnicos y de liderazgo. Presentamos candidatos ya evaluados y con garantía, para que usted contrate en menos tiempo.' };
 export function perfil(eq) {
   const d = eq.tiene('ventas') ? eq.json('datos/correo_perfil.json')[quien(eq)] : null;
-  return { nombre: '', puesto: '', empresa: '', telefono: '', servicio: '', horas: '10:00, 12:00, 16:00', ...(eq.lic.maestra && !d && !eq.e.id ? DE_MAU : {}), ...(d || {}) };
+  return { nombre: '', puesto: '', empresa: '', telefono: '', servicio: '', horas: '10:00, 12:00, 16:00', ...(d || {}) };
 }
 export const diaTexto = x => { const d = dias(hoy(), dia(x)); return (d === 0 ? 'hoy ' : d === 1 ? 'mañana ' : 'el ') + `${DIAS_B[x.getDay()]} ${x.getDate()} de ${MESES[x.getMonth()]}`; };
 export const horaTexto = h => { const [a, m] = h.split(':').map(Number); return `${a % 12 || 12}:${p2(m)} ${a < 12 ? 'am' : 'pm'}`; };

@@ -16,7 +16,7 @@ import { tareas } from './tareas.js';
 import * as co from './correo.js';
 import * as ia from './inteligencia.js';
 
-const VERSION = '2026.12.31.33', { txt, num, nor, deFecha, fmt, pesos, Aviso } = n;
+const VERSION = '2026.12.31.34', { txt, num, nor, deFecha, fmt, pesos, Aviso } = n;
 const $ = s => document.querySelector(s), app = $('#app'), hoja = $('#hoja');
 const h = v => txt(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const enApk = !!window.Android, iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
@@ -245,7 +245,7 @@ function pasosGuia() {
   if (eq.tiene('facturacion')) t.push(
     { k: 'pago', t: 'Registra un pago', x: 'En Facturas abre una por cobrar y toca Registrar pago. Si es una parte, escribe solo esa cantidad.', e: 'Te deben 10,000 y te pagan 4,000.', pes: 'facturas', ok: () => mio('facturas.xlsx', 'facturacion').some(r => num(r.f['Monto pagado']) > 0) },
     { k: 'imp', t: 'Conoce tus fechas de impuestos', x: 'En Contabilidad toca Calendario. Los montos salen de las nóminas que cierras en tu computadora.', e: 'El 17 de cada mes, ISR e IMSS.', v: 'contabilidad' });
-  if (eq.tiene('ventas')) t.push({ k: 'datos', t: 'Pon tus datos', x: 'En Más, Mis datos, escribe tu nombre, empresa y teléfono. Con eso se llenan los mensajes de WhatsApp y las respuestas de correo.', e: 'Mau, Job Hunting, 81 1234 5678.', v: 'bandeja', ok: () => !!eq.json('datos/correo_perfil.json')[co.quien(eq)] },
+  if (eq.tiene('ventas')) t.push({ k: 'datos', t: 'Pon tus datos', x: 'En Más, Mis datos, escribe tu nombre, empresa y teléfono. Con eso se llenan los mensajes de WhatsApp y las respuestas de correo.', e: 'Mau, Mi Empresa, 81 1234 5678.', v: 'bandeja', ok: () => !!eq.json('datos/correo_perfil.json')[co.quien(eq)] },
     { k: 'buzon', t: 'Contesta un correo', x: 'Tu computadora baja los correos y aquí los ves al sincronizar. Abre uno, toca Contestar, elige una respuesta y mándala desde tu app de correo.', e: 'Pide precio: ya viene la lista de datos que necesitas para cotizar.', v: 'bandeja' }, { k: 'dia', t: 'Manda un correo del día', x: 'En Correos del día agrega uno con + y toca Escribir. Se abre tu app de correo con tu plantilla puesta.', e: 'Un contacto que conociste en una visita.', v: 'correos', ok: () => mio('correos_dia.xlsx', 'ventas').some(r => txt(r.f.Enviado) === 'Sí') });
   if (eq.tiene('ventas')) t.push({ k: 'cot', t: 'Haz una cotización', x: 'En Más, Cotizaciones, toca Nueva. Escribe empresa, vacante, sueldo y cómo cobras. Elige forma de pago y garantía. Toca Mandar: escoges el mensaje y se comparte el PDF.', e: 'Técnico, $18,000, 24 días de salario: $14,400.', v: 'cotizaciones', ok: () => mio('cotizaciones.xlsx', 'ventas').length > 0 });
   if (eq.tiene('rrhh')) t.push({ k: 'eqa', t: 'Entrega un aparato', x: 'En Más, Equipo asignado, abre uno disponible y toca Entregar. Los aparatos se dan de alta en la computadora.', e: 'El Samsung A15 lo tiene Raúl.', v: 'equipoasignado' });

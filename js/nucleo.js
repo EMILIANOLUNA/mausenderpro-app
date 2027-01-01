@@ -3,7 +3,7 @@ import { ed25519, scryptAsync, sha1, sha256, hmac, zlibSync, unzlibSync } from '
 
 export const CLAVE_PUBLICA = '3d27e7f87c15102e6db1b6b337f62d08b5bf53d3a978da7f24636b6bd311ce73';
 export const API = 'https://api.github.com';
-export const CONTACTO = 'contacto@jobhunting.com.mx';
+const contacto = l => l.contacto || (l.cliente || l.de ? 'quien te vendió la app' : 'tu administrador');
 export const AREAS = ['ventas', 'rrhh', 'facturacion', 'almacen', 'reloj', 'legal'];
 export const NOMBRES = { ventas: 'Ventas', rrhh: 'Recursos Humanos', facturacion: 'Finanzas', almacen: 'Almacén', reloj: 'Reloj checador', general: 'General' };
 export const ROLES = { administrador: 'Administrador', lider: 'Líder de área', colaborador: 'Colaborador', consulta: 'Solo consulta' };
@@ -52,7 +52,7 @@ export function verificar(token, publica = CLAVE_PUBLICA) {
   const h = c && c.cliente && c.delegado ? firmado(token.slice(0, i), c.delegado) : null;
   if (!h || h.cuenta !== c.cuenta || !h.maquina || !(h.lugar > 1 && h.lugar <= (c.lugares || 1))) return null;
   const r = { id: h.id, nombre: h.nombre, maestra: false, de: c.nombre, cuenta: c.cuenta, maquina: h.maquina, lugar: h.lugar, areas: [],
-    modulos: c.modulos.filter(a => h.modulos.includes(a)), rol: h.rol || 'colaborador', permisos: h.permisos || {}, empresas: c.empresas || 1 };
+    modulos: c.modulos.filter(a => h.modulos.includes(a)), rol: h.rol || 'colaborador', permisos: h.permisos || {}, empresas: c.empresas || 1, contacto: c.contacto || '' };
   if (c.vence) r.vence = c.vence;
   return r;
 }
@@ -87,8 +87,8 @@ export function puedeCon(l, que) {
 }
 export function problema(l, codigo, hoy = new Date()) {
   if (!l) return 'Esta licencia no fue emitida por la cuenta maestra.';
-  if (l.maquina && l.maquina !== codigo) return `Este acceso es para otro equipo. Manda el código de este celular a ${l.de ? 'tu administrador' : CONTACTO}.`;
-  if (l.vence && deFecha(l.vence) < new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) return `Tu licencia venció el ${l.vence}. Para renovarla escribe a ${CONTACTO}.`;
+  if (l.maquina && l.maquina !== codigo) return `Este acceso es para otro equipo. Manda el código de este celular a ${l.de ? 'tu administrador' : contacto(l)}.`;
+  if (l.vence && deFecha(l.vence) < new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) return `Tu licencia venció el ${l.vence}. Para renovarla escribe a ${contacto(l)}.`;
   return '';
 }
 
