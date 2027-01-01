@@ -12,11 +12,11 @@ export const TABLAS = {
   almacen: ['inventario.xlsx', 'inventario_movimientos.xlsx', 'almacenes.xlsx'],
   reloj: ['reloj_gente.xlsx', 'turnos.xlsx', 'reloj_solicitudes.xlsx', 'datos/reloj_ajustes.json', 'datos/reloj_puntos.json', 'datos/reloj_autorizados.json', ...[-1, 0, 1].map(i => new Date().getFullYear() + i).filter(a => a >= 2026).map(a => `datos/checadas_${a}.json`)],
   legal: ['legal_documentos.xlsx', 'legal_versiones.xlsx', 'legal_incidentes.xlsx', 'datos/legal_ajustes.json'],
-  general: ['datos/accesos.json', 'citas.xlsx', 'documentos_equipo.xlsx', 'documentos_leidos.xlsx', 'datos/novedades.json', 'datos/llaves_avisos.json', 'datos/encuestas.json', 'datos/encuestas_respuestas.json', 'datos/encuestas_quien.json', 'intranet.xlsx', 'intranet_vistos.xlsx', 'datos/examenes_abiertos.json', 'datos/examenes_respuestas.json', 'tareas.xlsx', 'datos/chat.json', 'datos/chat_llaves.json', 'datos/chat_grupos.json'],
+  general: ['datos/accesos.json', 'citas.xlsx', 'documentos_equipo.xlsx', 'documentos_leidos.xlsx', 'datos/novedades.json', 'datos/llaves_avisos.json', 'datos/encuestas.json', 'datos/encuestas_respuestas.json', 'datos/encuestas_quien.json', 'intranet.xlsx', 'intranet_vistos.xlsx', 'datos/examenes_abiertos.json', 'datos/examenes_respuestas.json', 'tareas.xlsx', 'datos/chat.json', 'datos/chat_llaves.json', 'datos/chat_grupos.json', 'datos/equipos_version.json'],
 };
 const DE = Object.fromEntries(Object.entries(TABLAS).flatMap(([a, ts]) => ts.map(t => [t, a])));
 const CON_ID = new Set(['candidatos.xlsx', 'clientes.xlsx', 'facturas.xlsx', 'reclutadores.xlsx', 'gastos_operativos.xlsx', 'presupuestos.xlsx', 'citas.xlsx']);
-const SIN_BITACORA = new Set(['datos/accesos.json', 'datos/chat.json', 'datos/chat_llaves.json', 'datos/chat_grupos.json', 'datos/encuestas_respuestas.json', 'datos/encuestas_quien.json', 'datos/examenes_abiertos.json', 'datos/examenes_respuestas.json', 'intranet_vistos.xlsx', 'datos/novedades.json', 'datos/llaves_avisos.json', 'datos/reloj_puntos.json', ...TABLAS.reloj.filter(t => t.includes('checadas')), 'inventario_movimientos.xlsx', 'log_envios.xlsx', 'destinatarios.xlsx', 'datos/plantilla_activa.json', 'datos/correos.json', 'datos/correo_perfil.json', 'tipificaciones.xlsx']);
+const SIN_BITACORA = new Set(['datos/accesos.json', 'datos/chat.json', 'datos/chat_llaves.json', 'datos/chat_grupos.json', 'datos/equipos_version.json', 'datos/encuestas_respuestas.json', 'datos/encuestas_quien.json', 'datos/examenes_abiertos.json', 'datos/examenes_respuestas.json', 'intranet_vistos.xlsx', 'datos/novedades.json', 'datos/llaves_avisos.json', 'datos/reloj_puntos.json', ...TABLAS.reloj.filter(t => t.includes('checadas')), 'inventario_movimientos.xlsx', 'log_envios.xlsx', 'destinatarios.xlsx', 'datos/plantilla_activa.json', 'datos/correos.json', 'datos/correo_perfil.json', 'tipificaciones.xlsx']);
 const MAXIMO = 4000, LARGO = 1500, TROZO = 8 << 20;
 const corto = v => { const t = v === null || v === undefined ? '' : typeof v === 'string' ? v : typeof v === 'object' ? n.jsonPy(v) : String(v); return t.length <= LARGO ? t : null; };
 
@@ -231,6 +231,24 @@ export class Equipo {
     }
     for (const [p, x] of Object.entries(partes)) if (x.v.filter(Boolean).length === x.n) r[p] = x.v.join('+');
     return r;
+  }
+  // Android: la app nueva viaja en el repositorio privado, firmada por la cuenta maestra. Nadie mas puede publicar una.
+  async appNueva(version) {
+    let mejor = null; const num = v => String(v).split('.').map(Number), mas = (a, z) => { for (let i = 0; i < Math.max(a.length, z.length); i++) if ((a[i] || 0) !== (z[i] || 0)) return (a[i] || 0) > (z[i] || 0); return false; };
+    const listas = Object.values(this.i.ramas).map(r => r.archivos || {}), j = `${this.carpeta}/actualizaciones/`, vistos = this._firmas ||= {};
+    for (const l of listas) {
+      const s = l[j + 'Android.json']; if (!s) continue;
+      if (!(s in vistos)) { try { vistos[s] = n.firmado(JSON.parse(n.texto(await this.blob(s))).firma, n.CLAVE_PUBLICA); } catch (e) { if (!(e instanceof n.Aviso)) vistos[s] = null; continue; } }
+      const x = vistos[s]; if (!x || x.tipo !== 'actualizacion' || x.so !== 'Android' || !mas(num(x.version), num(mejor ? mejor.version : version))) continue;
+      const shas = listas.map(q => q[j + x.archivo]).find(Boolean); if (shas) mejor = { ...x, shas };
+    }
+    return mejor;
+  }
+  async bajarApp(x) { const c = await this.blob(x.shas); if (n.sha256hex(c) !== x.sha256) throw new n.Aviso('El archivo no es el original. No se instaló.'); return c; }
+  async anotarEquipo(so, version) {             // para ver en la computadora que version usa cada aparato
+    const k = this.cuenta.equipo, x = { n: n.txt(this.lic.nombre) || 'Titular', so, v: version, f: n.iso ? n.iso(new Date()) : new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) }, T = 'datos/equipos_version.json';
+    if (!n.puedeCon(this.lic, 'editar') || JSON.stringify(this.json(T)[k]) === JSON.stringify(x)) return;
+    await this.poner(T, k, x);
   }
   sincronizar(avance = () => {}) { return this.enCurso ||= this._sincronizar(avance).finally(() => { this.enCurso = null; }); }
   async _sincronizar(avance) {

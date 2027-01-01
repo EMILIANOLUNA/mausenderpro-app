@@ -1,4 +1,5 @@
 // Pantallas. Cada una es una funcion que devuelve HTML; los botones llevan data-a con el nombre de su accion.
+import { SITUACIONES, GRUPOS_AYUDA } from './textos.js';
 import * as n from './nucleo.js';
 import * as b from './bodega.js';
 import * as d from './datos.js';
@@ -15,12 +16,12 @@ import { tareas } from './tareas.js';
 import * as co from './correo.js';
 import * as ia from './inteligencia.js';
 
-const VERSION = '2026.12.31.30', { txt, num, nor, deFecha, fmt, pesos, Aviso } = n;
+const VERSION = '2026.12.31.33', { txt, num, nor, deFecha, fmt, pesos, Aviso } = n;
 const $ = s => document.querySelector(s), app = $('#app'), hoja = $('#hoja');
 const h = v => txt(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const enApk = !!window.Android, iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
 const instalada = enApk || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-let cuenta, eq, pila = [], pestana = 'inicio', filtros = {}, avance = '', error = '', nuevaVersion = null;
+let cuenta, eq, pila = [], pestana = 'inicio', filtros = {}, avance = '', error = '', nuevaVersion = null, apkNuevo = null;
 
 // ---------------------------------------------------------------- utilidades de pantalla
 let relojNota;
@@ -167,7 +168,7 @@ function vInicio() {
   if (eq.tiene('ventas') && veo('crm')) { const s = eq.filas('crm.xlsx').filter(c => txt(c.Resultado) === 'Seguimiento pendiente').length; k.push(kpi('Seguimientos pendientes', s, 'Ventas por retomar', s ? 'naranja' : 'verde', 'data-a="ver" data-k="crm" data-v="Seguimiento pendiente"')); }
   if (eq.tiene('almacen') && veo('almacen')) { const bajos = d.almacen(eq).productos.filter(p => p.bajo).length; k.push(kpi('Por resurtir', bajos, 'En su mínimo o agotados', bajos ? 'naranja' : 'verde', 'data-a="pes" data-v="almacen"')); }
   return { t: cuenta.empresas.length > 1 ? eq.e.nombre : `Hola, ${txt(eq.lic.nombre).split(' ')[0]}`, color: cuenta.empresas.length > 1 ? eq.e.color : '', der: `<button class="ic" data-a="sinc" aria-label="Sincronizar">🔄</button>`, c: `<p class="g p" id="nube">${estadoNube()}</p>
-    ${nuevaVersion ? '<button class="avisa" data-a="actualizar"><b>Hay una versión nueva.</b><br><span class="p">Toca aquí para usarla. Tus datos no cambian.</span></button>' : ''}
+    ${nuevaVersion || apkNuevo ? '<button class="avisa" data-a="actualizar"><b>Hay una versión nueva.</b><br><span class="p">Toca aquí para usarla. Tus datos no cambian.</span></button>' : ''}
     ${eq.i.falta && eq.e.github ? '<button class="avisa" data-a="sinc"><b>Hay módulos nuevos</b><br><span class="p">Toca aquí con internet para traer sus datos. Es una sola vez.</span></button>' : ''}${!eq.i.ultima && eq.e.github ? '<button class="avisa" data-a="sinc"><b>Trae tus datos</b><br><span class="p">Toca aquí con internet. La primera vez tarda un poco.</span></button>' : ''}${!eq.e.github ? '<button class="avisa" data-a="ir" data-v="nube"><b>Conecta tu cuenta</b><br><span class="p">Para que tus datos lleguen solos, o pásalos con un archivo.</span></button>' : ''}
     ${av.length ? `<button class="avisa ${av[0].nivel === 'alto' ? 'm' : ''}" data-a="ir" data-v="movs"><b>${av.length === 1 ? 'Hay 1 aviso' : `Hay ${av.length} avisos`} por revisar</b><br><span class="p">${h(`${av[0].u}: ${av[0].motivo.toLowerCase()}`)}</span></button>` : ''}
     ${Q.pendientes() ? `<button class="avisa" data-a="ir" data-v="avisosequipo"><b>${Q.pendientes() === 1 ? 'Tu equipo te avisó algo' : `Tu equipo te mandó ${Q.pendientes()} avisos`}</b><br><span class="p">${h(Q.primero())}</span></button>` : ''}
@@ -277,7 +278,7 @@ function vMas() {
     + (a('reloj') ? '<h2>Asistencia</h2>' + v('🕘', 'Reloj checador', Q.kiosco() ? 'Este aparato es un reloj' : 'Quién está y usar este aparato', 'reloj') : '')
     + (a('legal') ? '<h2>Legal</h2>' + v('⚖️', 'Legal', O.legal() ? `${O.legal()} por atender` : 'Contratos y reglamentos', 'legal') : '')
     + '<h2>General</h2>' + v('📰', 'Intranet', D.nuevo() ? `${D.nuevo()} sin leer` : 'Comunicados y reconocimientos', 'intranet') + v('💬', 'Chat interno', C.nuevo() ? `${C.nuevo()} sin leer` : 'Con todos, tu área o una persona', 'chat') + v('☑️', 'Tareas', (k => k ? `${k} por hacer` : 'Qué hacer y cuánto llevas')(Y.pendientes().length), 'tareas') + v('📘', 'Documentos del equipo', O.leer() ? `Te falta leer ${O.leer()}` : 'Reglamentos y manuales', 'documentos') + v('📣', 'Avisos del equipo', Q.pendientes() ? `${Q.pendientes()} por atender` : 'Riesgos, bajas y conducta', 'avisosequipo') + (a('almacen') ? pes('📦', 'Almacén', 'almacen') : '') + lista('citas') + v('📑', 'Reportes', 'De todas tus áreas', 'reportes') + v('🔢', 'Estadísticas', 'Los totales de tu historial', 'estadisticas') + (a('ventas') ? v('🧠', 'Inteligencia', 'Qué atender hoy y qué se espera', 'inteligencia') : '') + v('🛡', 'Movimientos', av ? `${av} por revisar` : 'Quién hizo qué', 'movs') + v('🧭', 'Guía paso a paso', 'Opcional, para empezar de cero', 'guia')
-    + '<h2>Este celular</h2>' + op('🪪', 'Mis datos', 'Tu nombre y teléfono para los mensajes', 'data-a="misdatos"') + (cuenta.empresas.length > 1 ? op('🏢', 'Cambiar de empresa', eq.e.nombre, 'data-a="empresa"') : '') + op('🔄', 'Sincronización', eq.e.github ? `Última vez: ${relativo(eq.i.ultima)}` : 'Sin conectar', 'data-a="ir" data-v="nube"') + op('📁', 'Pasar por archivo', 'Con tu computadora, sin internet', 'data-a="ir" data-v="archivo"') + op('🔒', 'Bloquear ahora', '', 'data-a="bloquear"') + op('🔑', 'Cambiar mi PIN', '', 'data-a="cambiarpin"') + op('🗑', 'Quitar mi cuenta de este celular', 'Tus datos siguen en tus otros equipos', 'data-a="salir"')
+    + '<h2>Este celular</h2>' + op('ⓘ', '¿Qué necesito?', 'Salgo con urgencia, perdí un aparato, sin internet…', 'data-a="ir" data-v="necesito"') + op('🪪', 'Mis datos', 'Tu nombre y teléfono para los mensajes', 'data-a="misdatos"') + (cuenta.empresas.length > 1 ? op('🏢', 'Cambiar de empresa', eq.e.nombre, 'data-a="empresa"') : '') + op('⬆️', 'Actualizaciones', nuevaVersion || apkNuevo ? 'Hay una versión nueva' : `Versión ${VERSION}`, 'data-a="ir" data-v="version"') + op('🔄', 'Sincronización', eq.e.github ? `Última vez: ${relativo(eq.i.ultima)}` : 'Sin conectar', 'data-a="ir" data-v="nube"') + op('📁', 'Pasar por archivo', 'Con tu computadora, sin internet', 'data-a="ir" data-v="archivo"') + op('🔒', 'Bloquear ahora', '', 'data-a="bloquear"') + op('🔑', 'Cambiar mi PIN', '', 'data-a="cambiarpin"') + op('🗑', 'Quitar mi cuenta de este celular', 'Tus datos siguen en tus otros equipos', 'data-a="salir"')
     + `<h2>Solo en tu computadora</h2><div class="t"><div class="s">${[a('ventas') && 'Envíos masivos, extraer correos y revisar rebotes', a('facturacion') && 'Calcular y cerrar la nómina, timbrar facturas, DIOT y contabilidad electrónica', eq.lic.maestra && 'Crear licencias y accesos', 'Reportes en Excel y respaldos'].filter(Boolean).join('<br>')}</div></div>`
     + `<p class="g p" style="text-align:center;margin-top:18px">${h(eq.lic.nombre)} · ${h(eq.lic.maestra ? 'Cuenta maestra' : n.ROLES[n.rolDe(eq.lic)])}<br>MauSenderPro ${VERSION}</p>` };
 }
@@ -285,6 +286,16 @@ function vNube() {
   const g = eq.e.github;
   return { t: 'Sincronización', atras: 1, c: g ? `<div class="t"><b class="verde">Conectado</b><div class="s">${h(g.repo)}</div><p class="s" id="nube">${estadoNube()}</p></div><button class="b v" data-a="sinc">Sincronizar ahora</button><button class="b" data-a="conectar">Cambiar el permiso</button><p class="g p" style="margin-top:16px">Se sincroniza solo mientras la app está abierta y al volver a ella. Todo viaja cifrado: ni GitHub puede leerlo.</p>`
     : `<p>Conecta este celular con el GitHub que ya usa tu computadora. Son los mismos dos datos.</p><ol class="pasos"><li>En tu computadora: Configuración, Sincronización. Actívala por GitHub.</li><li>Aquí pega la liga de tu repositorio y el permiso.</li></ol><button class="b v" data-a="conectar">Conectar</button><p class="g p" style="margin-top:16px">Si creas tu kit después de activar GitHub, el acceso ya trae la conexión y te saltas este paso.</p>` };
+}
+const quienSoy = () => eq.lic.maestra ? 'm' : eq.lic.cliente ? 'c' : 'e';
+function vVersion() {
+  const hay = nuevaVersion || apkNuevo;
+  return { t: 'Actualizaciones', atras: 1, c: `<div class="t"><b class="${hay ? 'naranja' : 'verde'}" style="font-size:19px">${hay ? 'Hay una versión nueva' : '✓ Estás al día'}</b><div class="s" style="margin-top:6px">Tienes la ${VERSION}${apkNuevo ? `. La nueva es la ${h(apkNuevo.version)}` : ''}</div></div>${hay ? '<button class="b v" data-a="actualizar">Actualizar</button>' : '<button class="b v" data-a="buscarversion">Buscar versión nueva</button>'}<p class="g p" style="margin-top:16px">Cambia solo la app. Tus datos no se tocan.${enApk ? ' Android te va a preguntar: acepta Instalar. Si pide permiso para apps desconocidas, actívalo para MauSenderPro y regresa.' : ''}</p>` };
+}
+function vNecesito(x) {
+  const l = SITUACIONES.filter(s => s.cel && s.quien.includes(quienSoy())), s = l.find(q => q.k === x.k);
+  if (s) return { t: s.t, atras: 1, c: `<div class="t" style="border-left:5px solid ${GRUPOS_AYUDA[s.g][1]}"><div style="font-size:34px">${s.i}</div><div class="s">${h(s.s)}</div></div><ol class="pasos">${s.cel[0].map(p => `<li>${h(p)}</li>`).join('')}</ol>${s.cel[1] ? `<button class="b v" data-a="ir" data-v="${s.cel[1]}">Llévame ahí</button>` : ''}` };
+  return { t: '¿Qué necesito?', atras: 1, c: '<p class="g">Toca lo que te está pasando.</p>' + Object.entries(GRUPOS_AYUDA).map(([g, [nombre, color]]) => { const q = l.filter(y => y.g === g); return q.length ? `<h2 style="color:${color}">${h(nombre)}</h2>` + q.map(y => op(y.i, y.t, y.s, `data-a="ir" data-v="necesito" data-k="${y.k}" style="border-left:5px solid ${color}"`)).join('') : ''; }).join('') };
 }
 const vArchivo = () => ({ t: 'Pasar por archivo', atras: 1, c: `<p class="g">Sirve cuando no hay internet. El archivo va cifrado.</p><h2>De la computadora al celular</h2><ol class="pasos"><li>En la computadora: Configuración, Sincronización, <b>Crear archivo para el celular</b>.</li><li>Pásalo a tu celular por cable o AirDrop.</li><li>Toca aquí y elígelo.</li></ol><button class="b v" data-a="recibir">Recibir archivo</button><h2>Del celular a la computadora</h2><ol class="pasos"><li>Toca aquí y guárdalo.</li><li>Pásalo a la computadora.</li><li>Allá: Configuración, Sincronización, <b>Recibir archivo del celular</b>.</li></ol><button class="b a" data-a="mandar">Crear archivo con mis cambios</button>` });
 
@@ -297,7 +308,7 @@ const D = desarrollo({ eq: () => eq, filtros: () => filtros, pila: () => pila, h
 const S = fiscal({ eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, nota, ir, pintar, hecho, entregar, abre: (p, s) => abre(eq.lic, p, s) });
 const C = chat({ eq: () => eq, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, hecho, pintar, programar: ms => programar(ms), app });
 const Y = tareas({ eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, hecho });
-const VISTAS = { ...E.V, ...N.V, ...Q.V, ...O.V, ...S.V, ...D.V, ...C.V, ...Y.V, ficha: vFicha, producto: vProducto, lista: x => vLista(x.k), organigrama: vOrganigrama, persona: vPersona, guia: vGuia, movs: vMovs, nube: vNube, archivo: vArchivo };
+const VISTAS = { ...E.V, ...N.V, ...Q.V, ...O.V, ...S.V, ...D.V, ...C.V, ...Y.V, ficha: vFicha, producto: vProducto, lista: x => vLista(x.k), organigrama: vOrganigrama, persona: vPersona, guia: vGuia, movs: vMovs, nube: vNube, archivo: vArchivo, version: vVersion, necesito: vNecesito };
 function pestanas() {
   const r = [['inicio', '🏠', 'Inicio']];
   for (const k of ['candidatos', 'facturas']) if (tieneM(k)) r.push([k, M[k].icono, M[k].nombre]);
@@ -410,7 +421,8 @@ const A = {
   salir: async () => { if (await confirmar('¿Quitar tu cuenta de aquí?', eq.i.sucio ? 'Tienes cambios sin mandar que se van a perder. Mejor sincroniza primero.' : 'Se borra todo de este celular. Tus datos siguen en tus otros equipos, y puedes volver a entrar con tu archivo de acceso.', eq.i.sucio ? 'Quitar y perder esos cambios' : 'Sí, quitar', 1)) { await b.borrarTodo(); location.reload(); } },
   recibir: async () => { const a = await pedirArchivo(); if (!a) return; nota('Leyendo…'); await eq.deArchivo(await crudoDe(a)); pintar(); nota('Listo. Ya tienes los datos de tu computadora.', 'bien'); },
   mandar: async () => { const x = await eq.aArchivo(); await entregar(`Del celular ${isoF(fmt(new Date()))}.mausync`, x, 'application/octet-stream'); },
-  actualizar: () => { if (nuevaVersion) { nuevaVersion.postMessage('cambiar'); nota('Actualizando…'); } },
+  buscarversion: async () => { if (!navigator.onLine) throw new Aviso('Necesitas internet para buscar.'); nota('Buscando…'); if (enApk) apkNuevo = eq.e.github ? await eq.appNueva(VERSION) : null; else { const r = await navigator.serviceWorker?.getRegistration(); if (r) { await r.update(); await new Promise(s => setTimeout(s, 2500)); } } pintar(true); nota(nuevaVersion || apkNuevo ? 'Hay una versión nueva. Toca el botón verde.' : 'Estás al día.', 'bien'); },
+  actualizar: async () => { if (apkNuevo) { nota('Descargando…'); const c = await eq.bajarApp(apkNuevo); if (window.Android.instalar) { window.Android.instalar(n.b64(c)); nota('Acepta Instalar cuando Android pregunte.'); } else await entregar(apkNuevo.archivo, c, 'application/vnd.android.package-archive'); return; } if (nuevaVersion) { nuevaVersion.postMessage('cambiar'); nota('Actualizando…'); } },
 };
 Object.assign(A, E.A, N.A, Q.A, O.A, S.A, D.A, C.A, Y.A);
 app.addEventListener('click', async e => { const x = e.target.closest('[data-a]'); if (!x || !A[x.dataset.a] || x.disabled) return; try { await A[x.dataset.a](x.dataset); } catch (er) { falla(er); } });
@@ -460,7 +472,7 @@ async function sincronizar(mano) {
   if (!eq || !b.abierta() || !eq.e.github) { if (mano && eq) ir({ v: 'nube' }); return; }
   const este = eq, primera = !eq.i.ultima, di = t => { avance = t; const e = $('#nube'); if (e) e.innerHTML = estadoNube(); };
   error = ''; di(primera ? 'Trayendo tus datos…' : 'Sincronizando…');
-  try { await Q.antes(); await C.antes(); let cambio = await eq.sincronizar(di); await C.despues(); avance = ''; if (await eq.permisos()) { cambio = true; pila.length = 0; nota('Tu administrador cambió lo que puedes ver y hacer.', 'bien'); } if (este !== eq) return; if (hoja.hidden && !(document.activeElement && (document.activeElement.dataset.busca || document.activeElement.dataset.escribe)) && (cambio || mano || primera || pila.length === 0)) pintar(); else di(''); if (mano) nota(cambio ? 'Listo. Hay cambios nuevos.' : 'Todo está al día.', 'bien'); }
+  try { await Q.antes(); await C.antes(); let cambio = await eq.sincronizar(di); await C.despues(); await eq.anotarEquipo(enApk ? 'Android' : iOS ? 'iPhone' : 'Otro cel', VERSION).catch(() => {}); if (enApk && !apkNuevo) { apkNuevo = await eq.appNueva(VERSION).catch(() => null); if (apkNuevo) cambio = true; } avance = ''; if (await eq.permisos()) { cambio = true; pila.length = 0; nota('Tu administrador cambió lo que puedes ver y hacer.', 'bien'); } if (este !== eq) return; if (hoja.hidden && !(document.activeElement && (document.activeElement.dataset.busca || document.activeElement.dataset.escribe)) && (cambio || mano || primera || pila.length === 0)) pintar(); else di(''); if (mano) nota(cambio ? 'Listo. Hay cambios nuevos.' : 'Todo está al día.', 'bien'); }
   catch (e) { error = e instanceof Aviso ? e.message : 'No se pudo sincronizar. Se intentará de nuevo.'; if (!(e instanceof Aviso)) console.error(e); di(''); if (mano) nota(error, 'mal'); }
   if (este === eq) programar(eq.i.sucio && !error ? 5000 : 60000);
 }
