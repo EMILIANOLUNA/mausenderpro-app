@@ -17,7 +17,7 @@ import * as co from './correo.js';
 import * as em from './empresas.js';
 import * as ia from './inteligencia.js';
 
-const VERSION = '2026.12.31.36', { txt, num, nor, deFecha, fmt, pesos, Aviso } = n;
+const VERSION = '2026.12.31.37', { txt, num, nor, deFecha, fmt, pesos, Aviso } = n;
 const $ = s => document.querySelector(s), app = $('#app'), hoja = $('#hoja');
 const h = v => txt(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const enApk = !!window.Android, iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
@@ -316,7 +316,7 @@ const Q = equipo({ eq: () => eq, pila: () => pila, h, etiqueta, vacio, formulari
 const O = oficina({ eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, nota, ir, pintar, hecho, entregar, pedirArchivo: a => pedirArchivo(a), foto, crudoDe: a => crudoDe(a) });
 const D = desarrollo({ eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, pintar, hecho, pedirArchivo: a => pedirArchivo(a), foto, crudoDe: a => crudoDe(a), abre: (p, s) => abre(eq.lic, p, s) });
 const S = fiscal({ eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, nota, ir, pintar, hecho, entregar, abre: (p, s) => abre(eq.lic, p, s) });
-const C = chat({ eq: () => eq, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, hecho, pintar, programar: ms => programar(ms), app });
+const C = chat({ eq: () => eq, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, hecho, nota, pintar, programar: ms => programar(ms), app });
 const Y = tareas({ eq: () => eq, filtros: () => filtros, pila: () => pila, h, etiqueta, vacio, formulario, elegir, confirmar, hecho });
 const VISTAS = { ...E.V, ...N.V, ...Q.V, ...O.V, ...S.V, ...D.V, ...C.V, ...Y.V, ficha: vFicha, producto: vProducto, lista: x => vLista(x.k), organigrama: vOrganigrama, persona: vPersona, guia: vGuia, movs: vMovs, nube: vNube, aldia: vAlDia, archivo: vArchivo, version: vVersion, necesito: vNecesito };
 function pestanas() {

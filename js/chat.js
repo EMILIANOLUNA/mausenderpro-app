@@ -17,8 +17,10 @@ export async function presentar(eq) {
   if (!eq.puede('editar')) return; const k = hex(x25519.getPublicKey(await mia(eq))), x = eq.json(LL)[eq.cuenta.equipo];
   if (!x || x.k !== k || x.n !== yo(eq)) await eq.poner(LL, eq.cuenta.equipo, { n: yo(eq), k, f: sello() });
 }
-const aparatos = (eq, quien) => Object.entries(eq.json(LL)).filter(([, x]) => x && simple(x.n) === simple(quien) && /^[0-9a-f]{64}$/.test(x.k || ''));
-export const gente = eq => { const r = {}; for (const x of Object.values(eq.json(LL))) if (x && x.n && simple(x.n) !== simple(yo(eq))) r[simple(x.n)] ||= x.n; return Object.values(r).sort((a, z) => a.localeCompare(z)); };
+// quien ya no esta en la empresa («s|persona» en los grupos): no sale en la lista ni se le escribe
+export const salio = (eq, q) => !!eq.json(OR)[`s|${h16('chat|' + simple(q))}`];
+const aparatos = (eq, quien) => salio(eq, quien) ? [] : Object.entries(eq.json(LL)).filter(([, x]) => x && simple(x.n) === simple(quien) && /^[0-9a-f]{64}$/.test(x.k || ''));
+export const gente = eq => { const r = {}; for (const x of Object.values(eq.json(LL))) if (x && x.n && simple(x.n) !== simple(yo(eq)) && !salio(eq, x.n)) r[simple(x.n)] ||= x.n; return Object.values(r).sort((a, z) => a.localeCompare(z)); };
 // ---- grupos, areas propias, niveles y permisos
 const MAXIMO = 60, es = (a, z) => simple(a) === simple(z), edita = eq => { if (!eq.puede('editar')) throw new Aviso('Tu cuenta es solo de consulta.'); };
 export const dirige = eq => n.rolDe(eq.lic) === 'administrador';
@@ -96,6 +98,7 @@ export async function mandar(eq, texto, conv = TODOS, para = '') {
   await presentar(eq); const clave = n.id(12), datos = { de: yo(eq), x: texto, ...(para ? { a: para } : {}) }; let c;
   if (para) {
     if (simple(para) === simple(yo(eq))) throw new Aviso('Elige a otra persona.');
+    if (salio(eq, para)) throw new Aviso(`${para} ya no está en la empresa. Puedes leer lo que platicaron, no escribirle.`);
     const l = aparatos(eq, para); if (!l.length) throw new Aviso(`${para} todavía no abre esta versión de la app. En cuanto la abra le podrás escribir.`);
     if (freno(eq, para)) throw new Aviso(freno(eq, para));
     conv = directa(yo(eq), para); await confirmar(eq, para); c = await av.cerrar(datos, Object.fromEntries([...l, ...aparatos(eq, yo(eq))].map(([e, x]) => [e, deHex(x.k)])), clave);
@@ -110,8 +113,30 @@ export async function leer(eq, conv) {
   const u = (eq._ch || []).filter(m => m.t === conv && !m.mio).at(-1), k = marca(conv, yo(eq)); if (!u || !eq.puede('editar') || ((eq.json(T)[k] || {}).f || '') >= u.f) return false;
   await eq.poner(T, k, { f: u.f }); await cargar(eq); return true;
 }
-export async function borrar(eq, clave) { const m = (eq._ch || []).find(x => x.clave === clave); if (!m || !m.mio) throw new Aviso('Solo borra un mensaje quien lo escribió.'); await eq.quitar(T, clave); await cargar(eq); }
+export async function borrar(eq, clave) { const m = (eq._ch || []).find(x => x.clave === clave); if (!m || !m.mio) throw new Aviso('Solo borra un mensaje quien lo escribió.'); await sinTexto(eq, [clave]); }
+// Primero se vacia el contenido, para que no quede en ningun equipo; el renglon vacio lo quita la computadora al dia siguiente
+async function sinTexto(eq, claves) { const d = eq.json(T); for (const k of claves) await eq.poner(T, k, { f: d[k].f, t: '', c: '', z: sello() }); await cargar(eq); return claves.length; }
+export const conservada = (eq, conv) => !!eq.json(OR)['c|' + conv];
+export async function conservar(eq, conv, si = true) { edita(eq); if (si) await eq.poner(OR, 'c|' + conv, { quien: yo(eq), f: sello() }); else await eq.quitar(OR, 'c|' + conv); }
+export function noPuedeVaciar(eq, conv) { if (!eq.puede('borrar')) return 'Tu cuenta no puede borrar. Pídelo a tu administrador.'; const g = conv.startsWith('g:') ? eq.json(OR)[conv] : null; return conv.startsWith('d:') || dirige(eq) || g && mandaEn(eq, g) ? '' : 'Toda la conversación la borra quien creó el grupo o el administrador. Tú puedes borrar tus mensajes uno por uno.'; }
+export async function vaciar(eq, conv) { const no = noPuedeVaciar(eq, conv); if (no) throw new Aviso(no); const r = await sinTexto(eq, Object.entries(eq.json(T)).filter(([k, x]) => !k.includes('|') && x && x.c && x.t === conv).map(x => x[0])); if (conservada(eq, conv)) await conservar(eq, conv, false); return r; }
+export async function retirar(eq, nombre, modo = 'conservar') {
+  if (!dirige(eq) && !eq.tiene('rrhh')) throw new Aviso('Lo hace el administrador o Recursos Humanos.'); edita(eq); if (es(nombre, yo(eq))) throw new Aviso('No te puedes quitar tú.'); if (modo === 'borrar' && !eq.puede('borrar')) throw new Aviso('Tu cuenta no puede borrar. Pídelo a tu administrador.');
+  const ll = eq.json(LL), d = eq.json(T), con = new Set([yo(eq), ...Object.values(ll).filter(x => x && x.n).map(x => x.n)].filter(q => !es(q, nombre)).map(q => directa(nombre, q))), hay = Object.entries(d).filter(([k, x]) => !k.includes('|') && x && x.c); let n_ = 0;
+  if (modo === 'borrar') { const suyos = new Set((eq._ch || []).filter(m => es(m.de, nombre)).map(m => m.clave)); n_ = await sinTexto(eq, hay.filter(([k, x]) => con.has(x.t) || suyos.has(k)).map(x => x[0])); for (const c of con) if (conservada(eq, c)) await conservar(eq, c, false); }
+  else if (modo === 'conservar') for (const c of new Set(hay.map(x => x[1].t).filter(c => con.has(c)))) await conservar(eq, c);
+  for (const [k, x] of Object.entries(eq.json(OR))) if (k.startsWith('g:') && x && (x.g || []).some(q => es(q, nombre))) await eq.poner(OR, k, { ...x, g: x.g.filter(q => !es(q, nombre)), r: es(x.r, nombre) ? '' : x.r || '', de: es(x.de, nombre) ? yo(eq) : x.de }); else if (k.startsWith('p|') && x && (es(x.de, nombre) || es(x.para, nombre))) await eq.quitar(OR, k);
+  await eq.poner(OR, `s|${h16('chat|' + simple(nombre))}`, { n: modo === 'borrar' ? '' : nombre, quien: yo(eq), f: sello() }); for (const [k, x] of Object.entries(ll)) if (x && es(x.n, nombre)) await eq.quitar(LL, k); return n_;
+}
 
+let tono = null;
+export function sonar() {
+  try {
+    tono ||= new (window.AudioContext || window.webkitAudioContext)(); tono.resume(); const t = tono.currentTime;
+    for (const [hz, a] of [[880, 0], [1320, .12]]) { const o = tono.createOscillator(), g = tono.createGain(); o.frequency.value = hz; g.gain.setValueAtTime(.0001, t + a); g.gain.exponentialRampToValueAtTime(.25, t + a + .02); g.gain.exponentialRampToValueAtTime(.0001, t + a + .3); o.connect(g).connect(tono.destination); o.start(t + a); o.stop(t + a + .32); }
+  } catch { /* sin sonido */ }
+  try { navigator.vibrate && navigator.vibrate(80); } catch { /* no vibra */ }
+}
 // ================================================================ pantallas
 export function chat(x) {
   const { h, etiqueta, vacio, formulario, elegir, confirmar: segura, hecho, pintar, programar, app, falla } = x, eq = () => x.eq(), cima = () => x.pila().at(-1), IC = { equipo: '👥', area: '🏷', propia: '🏷', grupo: '🔒', persona: '👤' }, borrador = {};
@@ -129,7 +154,7 @@ export function chat(x) {
   function vPlatica({ k, s }) {
     if (!lista()) return { t: s || 'Chat', atras: 1, c: vacio('Abriendo...') };
     const q = conversaciones(eq()).find(y => y.id === k), nombre = q ? q.nombre : s; setTimeout(() => { abajo(); vigila(k); }, 0);
-    return { t: nombre || 'Chat', atras: 1, der: k.startsWith('g:') ? '<button class="ic" data-a="chatinfo" aria-label="Quiénes están">👥</button>' : '', c: `<p class="g p">${k === TODOS ? 'Lo lee todo el que usa la app.' : k.startsWith('a:') ? `Solo lo leen quienes tienen ${h(nombre)}.` : k.startsWith('g:') ? deGrupo(k) : 'Solo lo leen ustedes dos.'} No mandes contraseñas ni tarjetas.</p><div id="globos">${globos(k)}</div>` + (k.startsWith('d:') && nombre && freno(eq(), nombre) ? `<div class="t"><p>${h(freno(eq(), nombre))}</p>${eq().puede('editar') && sePuedePedir(eq(), nombre) ? '<button class="b a" data-a="chatpedir">Pedir permiso</button>' : ''}</div>` : eq().puede('editar') ? `<div class="escribe"><textarea data-escribe="${h(k)}" rows="1" maxlength="2000" placeholder="Escribe un mensaje" aria-label="Mensaje">${h(borrador[k] || '')}</textarea><button class="b v" data-a="chatmandar">Enviar</button></div>` : '<p class="g p">Tu cuenta es solo de consulta.</p>') };
+    return { t: nombre || 'Chat', atras: 1, der: (k.startsWith('g:') ? '<button class="ic" data-a="chatinfo" aria-label="Quiénes están">👥</button>' : '') + '<button class="ic" data-a="chatopciones" aria-label="Opciones">⋯</button>', c: `<p class="g p">${k === TODOS ? 'Lo lee todo el que usa la app.' : k.startsWith('a:') ? `Solo lo leen quienes tienen ${h(nombre)}.` : k.startsWith('g:') ? deGrupo(k) : 'Solo lo leen ustedes dos.'} No mandes contraseñas ni tarjetas.${conservada(eq(), k) ? ' <b class="verde">★ Se conserva.</b>' : ''}</p><div id="globos">${globos(k)}</div>` + (k.startsWith('d:') && nombre && freno(eq(), nombre) ? `<div class="t"><p>${h(freno(eq(), nombre))}</p>${eq().puede('editar') && sePuedePedir(eq(), nombre) ? '<button class="b a" data-a="chatpedir">Pedir permiso</button>' : ''}</div>` : eq().puede('editar') ? `<div class="escribe"><textarea data-escribe="${h(k)}" rows="1" maxlength="2000" placeholder="Escribe un mensaje" aria-label="Mensaje">${h(borrador[k] || '')}</textarea><button class="b v" data-a="chatmandar">Enviar</button></div>` : '<p class="g p">Tu cuenta es solo de consulta.</p>') };
   }
   const deGrupo = k => { const g = grupos(eq()).find(q => q.id === k); return g ? `Solo lo leen: ${h(g.g.slice(0, 8).join(', '))}${g.g.length > 8 ? ` y ${g.g.length - 8} más` : ''}.` : 'Ya no estás en este grupo.'; };
   const fichaGrupo = async (g = {}) => { const e = eq(), l = posibles(e).filter(q => !es(q, yo(e))), ya = (g.g || []).filter(q => !es(q, yo(e))), todos = [...new Set([...ya, ...l])]; return formulario(g.id ? 'Cambiar' : 'Grupo nuevo', [['n', 'Nombre', 'text', [], 1], ...todos.slice(0, 80).map((q, i) => ['g' + i, q, 'check'])], { n: g.n, ...Object.fromEntries(todos.map((q, i) => ['g' + i, ya.includes(q)])) }, 'Guardar', async r => { await guardarGrupo(e, r.n, [...(g.t === 'area' && g.g.some(q => es(q, yo(e))) ? [yo(e)] : []), ...todos.filter((_, i) => r['g' + i])], g.id); return 1; }, '<p class="g p">Solo lo leen quienes agregues, desde este momento.</p>'); };
@@ -143,6 +168,13 @@ export function chat(x) {
     }; ver().catch(console.error); reloj = setInterval(() => ver().catch(console.error), 3000);
   }
   app.addEventListener('input', e => { const k = e.target.dataset.escribe; if (k) { borrador[k] = e.target.value; e.target.style.height = 'auto'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; } });
+  // suena y avisa una vez por cada tanda que llega; al abrir la app, lo de antes no suena
+  let ultimo = null;
+  function llego(l) {
+    const m = (l || []).filter(x => !x.mio).at(-1), f = m ? m.f : '', c = cima(); if (ultimo !== null && f > ultimo && eq().cuenta.equipo === deQuien) { if (localStorage.getItem('chat_mudo') !== '1') sonar(); if (!c || !['platica', 'chat'].includes(c.v)) x.nota(`💬 ${m.de.split(' ')[0]}: ${m.x.slice(0, 60)}`); }
+    deQuien = eq().cuenta.equipo; ultimo = ultimo === null || f > ultimo ? f : ultimo;
+  }
+  let deQuien = '';
   const A = {
     chatmandar: async () => {
       const { k, s } = cima(), c = app.querySelector('[data-escribe]'), t = c.value; if (!t.trim()) return;
@@ -156,7 +188,14 @@ export function chat(x) {
       const e = eq(), k = cima().k, g = grupos(e).find(q => q.id === k); if (!g) return; const v = await elegir(g.n, [...(mandaEn(e, g) ? [{ v: 'c', t: 'Cambiar nombre o gente' }, { v: 'q', t: 'Quitarlo', s: 'Nadie podrá abrir esos mensajes' }] : []), ...(g.t === 'grupo' ? [{ v: 's', t: 'Salir del grupo' }] : []), { v: '', t: 'Quiénes están', s: g.g.join(', ') }]);
       if (v === 'c') { if (await fichaGrupo(g)) hecho('Guardado'); } else if (v === 'q' && await segura('¿Quitarlo?', 'Nadie podrá abrir esos mensajes.', 'Sí, quitar', 1)) { await quitarGrupo(e, k); history.back(); hecho('Quitado'); } else if (v === 's' && await segura('¿Salir del grupo?', 'Dejas de ver sus mensajes.', 'Salir', 1)) { await salir(e, k); history.back(); hecho('Listo'); }
     },
-    chatborrar: async ({ k }) => { if (!eq().puede('borrar')) return; if (await segura('¿Borrar este mensaje?', 'Se quita para todos. Si alguien ya lo leyó, no se le olvida.', 'Borrar', 1)) { await borrar(eq(), k); hecho('Borrado'); } },
+    chatopciones: async () => {
+      const e = eq(), { k, s } = cima(), no = noPuedeVaciar(e, k), si = conservada(e, k), suena = localStorage.getItem('chat_mudo') !== '1';
+      const v = await elegir('Opciones', [...(e.puede('editar') ? [{ v: 'c', t: si ? 'Dejar de conservar' : '★ Conservar', s: si ? 'Se borrará sola a los 90 días' : 'No se borra a los 90 días' }] : []), { v: 's', t: suena ? 'Quitar el sonido' : 'Poner sonido', s: 'Solo en este celular' }, ...(no ? [] : [{ v: 'b', t: 'Borrar toda la conversación', s: 'Para todos, en todos sus equipos' }]), ...(s && k.startsWith('d:') && !salio(e, s) && e.puede('editar') && (dirige(e) || e.tiene('rrhh')) ? [{ v: 'f', t: `${s} ya no está en la empresa`, s: 'Sale de la lista y de los grupos' }] : [])]);
+      if (v === 'c') { await conservar(e, k, !si); hecho(si ? 'Se borrará a los 90 días' : 'Se conserva'); pintar(); } else if (v === 's') { localStorage.setItem('chat_mudo', suena ? '1' : ''); if (!suena) sonar(); hecho(suena ? 'Sin sonido' : 'Con sonido'); }
+      else if (v === 'b' && await segura('¿Borrar toda la conversación?', 'Se quita para todos. No se puede recuperar. Los respaldos que ya hiciste guardan lo de ese día.', 'Sí, borrar', 1)) { await vaciar(e, k); hecho('Borrada'); pintar(); }
+      else if (v === 'f') { const m = await elegir('¿Qué hacemos con lo que platicó?', [{ v: 'conservar', t: 'Conservarlo' }, { v: 'normal', t: 'Que se borre en 90 días' }, { v: 'borrar', t: 'Borrarlo todo' }]); if (m && (m !== 'borrar' || await segura('¿Borrar todo su chat?', `Lo que ${s} escribió y lo que le escribieron. No se puede recuperar.`, 'Sí, borrar', 1))) { await retirar(e, s, m); history.back(); hecho('Listo. Cancela también su acceso en tu computadora.'); } }
+    },
+    chatborrar: async ({ k }) => { if (!eq().puede('borrar')) return; if (await segura('¿Borrar este mensaje?', 'Se quita para todos y no se puede recuperar.', 'Borrar', 1)) { await borrar(eq(), k); hecho('Borrado'); } },
   };
-  return { A, V: { chat: vChat, platica: vPlatica }, nuevo: () => eq()._ch ? sinLeer(eq()) + porAutorizar(eq()).length : 0, antes: async () => { try { await presentar(eq()); } catch (e) { if (!(e instanceof Aviso)) console.error(e); } }, despues: () => cargar(eq()).catch(console.error) };
+  return { A, V: { chat: vChat, platica: vPlatica }, nuevo: () => eq()._ch ? sinLeer(eq()) + porAutorizar(eq()).length : 0, antes: async () => { try { await presentar(eq()); } catch (e) { if (!(e instanceof Aviso)) console.error(e); } }, despues: () => cargar(eq()).then(llego).catch(console.error) };
 }
